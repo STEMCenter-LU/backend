@@ -1,0 +1,10 @@
+{
+  "imports": {
+    "@oak/oak": "jsr:@oak/oak@^17.2.0",
+    "@common/": "./common/",
+    "@service/": "./service/"
+  },
+  "tasks": {
+    "account-dev": "deno run --allow-net --allow-env --watch service/account/server.ts"
+  }
+}
