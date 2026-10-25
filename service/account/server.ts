@@ -1,8 +1,7 @@
-import { Service } from "@common/serviceBase.ts";
+import { Service } from "@common/service.ts";
 
-const service = new Service("Account");
+const service = new Service("Account", Deno.env.get("MONGO_CONNECTION"));
 
-// testing
-Deno.env.set("ACCOUNT_SERVICE_PORT", "3000");
+// TODO: routers
 
-service.serve("ACCOUNT_SERVICE_PORT");
+service.serve();

@@ -2,9 +2,10 @@
   "imports": {
     "@oak/oak": "jsr:@oak/oak@^17.2.0",
     "@common/": "./common/",
-    "@service/": "./service/"
+    "@service/": "./service/",
+    "mongoose": "npm:mongoose@^9.11.4"
   },
   "tasks": {
-    "account-dev": "deno run --allow-net --allow-env --watch service/account/server.ts"
+    "account-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.account --env-file=.env --watch service/account/server.ts"
   }
 }

@@ -1,4 +1,5 @@
 import { Application, Router } from "@oak/oak";
+import mongoose from 'mongoose';
 
 // TODO: better logging
 export class Service {
@@ -8,10 +9,14 @@ export class Service {
 
     routers: Router[] = [];
 
-    constructor(name: string) {
+    constructor(name: string, connectionString?: string) {
         this.name = name;
         this.app = new Application();
         this.app.proxy = Deno.env.get("TRUST_PROXY") === "true"; // trust forwarded-for header
+
+        if (connectionString) {
+            mongoose.connect(connectionString).then(() => console.log(`Connected to MongoDB.`)).catch(err => console.error(`Failed to connect to MongoDB: ${err}`));
+        }
 
         // TODO set this via env
         this.app.use(async (ctx, next) => {
@@ -42,15 +47,26 @@ export class Service {
         return router;
     }
 
-    async serve(portKey: string) {
+    async serve(portKey: string = "PORT") {
         for (const router of this.routers) {
             this.app.use(router.routes());
             this.app.use(router.allowedMethods());
         }
 
-        const port = Deno.env.get(portKey) || 3000;
+        const port = Deno.env.get(portKey);
+        if (!port) throw new Error(`Port not found for key: ${portKey}`);
         console.log(`${this.name} service listening on port ${port}`);
         await this.app.listen({ port: +port })
         console.log(`${this.name} service stopped`);
+    }
+}
+
+export class ServiceRouter {
+    readonly service: Service;
+    readonly router: Router;
+
+    constructor(service: Service, path: string) {
+        this.service = service;
+        this.router = service.createRouter(path);
     }
 }
