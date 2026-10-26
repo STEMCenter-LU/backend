@@ -11,3 +11,5 @@ coverage/
 *.lcov
 
 .env*
+# npm packages (nodeModulesDir: auto)
+node_modules/

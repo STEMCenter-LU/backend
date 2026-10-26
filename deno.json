@@ -1,4 +1,5 @@
 {
+  "nodeModulesDir": "auto",
   "imports": {
     "@oak/oak": "jsr:@oak/oak@^17.2.0",
     "@common/": "./common/",
@@ -6,6 +7,7 @@
     "mongoose": "npm:mongoose@^9.11.4"
   },
   "tasks": {
-    "account-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.account --env-file=.env --watch service/account/server.ts"
+    "account-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.account --env-file=.env --watch service/account/server.ts",
+    "listing-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.listing --env-file=.env --watch service/listing/server.ts"
   }
 }
