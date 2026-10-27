@@ -1,11 +1,10 @@
 import { ServiceRouter } from "@common/service.ts";
 import { ServiceError } from "@common/error.ts";
 import { IUser } from "@common/model/user.ts";
-import { IListing, Listing } from "@common/model/listing.ts";
+import { Listing } from "@common/model/listing.ts";
 import { RouterContext } from "@oak/oak";
 import { isValidObjectId } from "mongoose";
 import { authMiddleware } from "@common/auth.ts";
-import { HydratedDocument } from "mongoose";
 
 export class ListingRouter extends ServiceRouter {
     constructor() {
@@ -38,18 +37,22 @@ export class ListingRouter extends ServiceRouter {
 
     private createListing = async (ctx: RouterContext<"/">) => {
         // get all of the listing data from the request body
+        const title = await this.getBodyValue(ctx, "title");
         const descriptionText = await this.getBodyValue(ctx, "descriptionText");
+        const imageUrl = await this.getBodyValue(ctx, "imageUrl");
         const price = await this.getBodyValue(ctx, "price");
         const quantity = await this.getBodyValue(ctx, "quantity");
 
-        if (!descriptionText || !price) {
+        if (!descriptionText || !price || !title || !imageUrl) {
             return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing required fields");
         }
 
         const user: IUser = ctx.state.user!;
         try {
             const newListing = new Listing({
+                title,
                 descriptionText,
+                imageUrl,
                 price,
                 quantity,
                 Owner: user,
@@ -102,7 +105,9 @@ export class ListingRouter extends ServiceRouter {
     {
         // very similar to deleteListingById, but instead of deleting the listing, we update it
         // check submitted fields
+        const title = await this.getBodyValue(ctx, "title");
         const descriptionText = await this.getBodyValue(ctx, "descriptionText");
+        const imageUrl = await this.getBodyValue(ctx, "imageUrl");
         const price = await this.getBodyValue(ctx, "price");
         const quantity = await this.getBodyValue(ctx, "quantity");
 
@@ -128,7 +133,9 @@ export class ListingRouter extends ServiceRouter {
         }
 
         // update the listing
+        if (title) listing.title = title;
         if (descriptionText) listing.descriptionText = descriptionText;
+        if (imageUrl) listing.imageUrl = imageUrl;
         if (price) listing.price = price;
         if (quantity) listing.quantity = quantity;
         
