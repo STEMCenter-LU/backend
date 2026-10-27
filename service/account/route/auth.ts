@@ -1,0 +1,150 @@
+import { ServiceRouter } from "@common/service.ts";
+import { ServiceError } from "@common/error.ts";
+import { IUser, User } from "@common/model/user.ts";
+import { RouterContext } from "@oak/oak";
+import bcrypt from "bcrypt";
+import { createAuthToken } from "@common/auth.ts";
+import { School } from "@common/model/school.ts";
+import { isValidObjectId } from "mongoose";
+import { Resend } from "resend";
+import { nanoid } from "nanoid";
+import { HydratedDocument } from "mongoose";
+import { authMiddleware } from "@common/auth.ts";
+
+const resend = new Resend(Deno.env.get("RESEND_API_KEY")!);
+
+function sendEmailVerification(user: HydratedDocument<IUser>) {
+    if (user.emailVerified) return;
+    if (!user.emailToken) return;
+
+    resend.emails.send({
+        from: 'support@resend.vops.cc',
+        to: user.email,
+        subject: 'Welcome to the STEM Center!',
+        html: 'Your verification token is: <strong>' + user.emailToken + '</strong>'
+    });
+}
+        
+
+export class AuthRouter extends ServiceRouter {
+    constructor() {
+        super("/api/v1/account/auth");
+        this.router.post("/login", this.login);
+        this.router.post("/register", this.register);
+        this.router.get("/verify-email", authMiddleware, this.verifyEmail);
+        this.router.get("/resend-verification", authMiddleware, this.resendVerificationEmail);
+    }
+
+    private login = async (ctx: RouterContext<"/login">) => {
+        const email: string = await this.getBodyValue(ctx, "email");
+        const password: string = await this.getBodyValue(ctx, "password");
+        if (!email || !password) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing email or password");
+        
+        const user = await User.findOne({ email }).select("+passwordHash");
+        if (!user) return ServiceError.ACCOUNT.INVALID_CREDENTIALS.send(ctx);
+        
+        const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+        if (!isPasswordValid) return ServiceError.ACCOUNT.INVALID_CREDENTIALS.send(ctx);
+
+        ctx.response.status = 200;
+        ctx.response.body = {
+            message: "Login successful!",
+            id: user._id,
+            token: createAuthToken(user._id.toString(), user.email, user.roles, ctx.request.ip),
+        };
+    }
+
+    private register = async (ctx: RouterContext<"/register">) => {
+        const email: string = await this.getBodyValue(ctx, "email");
+        const password: string = await this.getBodyValue(ctx, "password");
+        const firstName: string = await this.getBodyValue(ctx, "firstName");
+        const lastName: string = await this.getBodyValue(ctx, "lastName");
+        const schoolId: string = await this.getBodyValue(ctx, "school"); // OPTION CHECKS EMAIL
+        const startStudyYear: number = await this.getBodyValue(ctx, "startStudyYear");
+        const endStudyYear: number = await this.getBodyValue(ctx, "endStudyYear");
+
+        if (!email || !password || !firstName || !lastName || !startStudyYear || !endStudyYear) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing required fields");
+
+        const existingUser = await User.findOne({ email });
+        if (existingUser) return ServiceError.ACCOUNT.EMAIL_ALREADY_REGISTERED.send(ctx);
+
+        let school;
+        if (schoolId && !isValidObjectId(schoolId)) {
+            school = await School.findById(schoolId);
+            if (!school) return ServiceError.COMMON.NOT_FOUND.send(ctx, "School not found");
+
+            const emailDomain = email.split("@")[1].toLowerCase();
+            if (!school.emailDomains.includes(emailDomain)) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email domain does not match " + school.name);
+        } else {
+            const emailDomain = email.split("@")[1].toLowerCase();
+            school = await School.findOne({ emailDomains: emailDomain });
+            if (!school) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email domain does not match any registered school");
+        }
+        
+
+        const passwordHash = await bcrypt.hash(password, 10);
+
+        try {
+            const newUser = await User.create({
+                email,
+                passwordHash,
+                firstName,
+                lastName,
+                roles: ["student"],
+                emailVerified: false,
+                school: school._id.toString(),
+                startStudyYear,
+                endStudyYear,
+                emailToken: nanoid(6),
+            });
+
+            resend.emails.send({
+                from: 'support@resend.vops.cc',
+                to: email,
+                subject: 'Welcome to STEM! Please verify your email!',
+                html: 'Your verification token is: <strong>' + newUser.emailToken + '</strong>'
+            });
+
+            ctx.response.status = 201;
+            ctx.response.body = {
+                message: "User registered successfully!",
+                id: newUser._id,
+                token: createAuthToken(newUser._id.toString(), newUser.email, newUser.roles, ctx.request.ip),
+            };
+        } catch (error) {
+            console.error("Error creating user:", error);
+            return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to create user");
+        }
+    }
+
+    private verifyEmail = async (ctx: RouterContext<"/verify-email">) => {
+        const token: string = ctx.request.url.searchParams.get("token") || "";
+        if (!token) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing token");
+
+        const user: HydratedDocument<IUser> = ctx.state.user!;
+        if (user.emailVerified) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email already verified");
+        if (user.emailToken === undefined) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "No token set for this user");
+        if (user.emailToken !== token) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid token");
+
+        user.emailVerified = true;
+        user.emailToken = undefined;
+        await user.save();
+
+        ctx.response.status = 200;
+        ctx.response.body = { message: "Email verified successfully!" };
+    }
+
+    private resendVerificationEmail = async (ctx: RouterContext<"/resend-verification">) => {
+        const user: HydratedDocument<IUser> = ctx.state.user!;
+        if (user.emailVerified) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email already verified");
+        console.log("Resending verification email to:", user.email);
+
+        user.emailToken = nanoid(6);
+        await user.save();
+
+        sendEmailVerification(user);
+
+        ctx.response.status = 200;
+        ctx.response.body = { message: "Verification email resent successfully" };
+    }
+}

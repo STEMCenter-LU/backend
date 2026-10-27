@@ -1,0 +1,81 @@
+import { Application, Context, Router } from "@oak/oak";
+import mongoose from 'mongoose';
+import { ServiceError } from "@common/error.ts";
+
+// TODO: better logging
+export class Service {
+    readonly name: string;
+    readonly app: Application;
+    readonly startTime: number = Date.now();
+
+    routers: Router[] = [];
+
+    constructor(name: string, connectionString?: string) {
+        this.name = name;
+        this.app = new Application();
+        this.app.proxy = Deno.env.get("TRUST_PROXY") === "true"; // trust forwarded-for header
+
+        if (connectionString) {
+            mongoose.connect(connectionString).then(() => console.log(`Connected to MongoDB.`)).catch(err => console.error(`Failed to connect to MongoDB: ${err}`));
+        }
+
+        // TODO set this via env
+        this.app.use(async (ctx, next) => {
+            ctx.response.headers.set("Access-Control-Allow-Origin", "*");
+            ctx.response.headers.set("Access-Control-Allow-Headers", "*");
+            ctx.response.headers.set("Access-Control-Allow-Methods", "*");
+            await next();
+        });
+
+        this.app.use(async (ctx, next) => {
+            ctx.state.service = this.name;
+
+            // Error handling
+            try {
+                await next()
+            } catch (err) {
+                // TODO better error handling
+                console.error(err);
+                ctx.response.status = 500;
+                ctx.response.body = { error: "Internal Server Error" };
+            }
+        })
+    }
+
+    // takes multiple as args register(x, x, x, x)
+    register(...routers: ServiceRouter[]): this {
+        for (const r of routers) this.routers.push(r.router);
+        return this;
+    }
+
+    async serve(portKey: string = "PORT") {
+        for (const router of this.routers) {
+            this.app.use(router.routes());
+            this.app.use(router.allowedMethods());
+        }
+
+        const port = Deno.env.get(portKey);
+        if (!port) throw new Error(`Port not found for key: ${portKey}`);
+        console.log(`${this.name} service listening on port ${port}`);
+        await this.app.listen({ port: +port })
+        console.log(`${this.name} service stopped`);
+    }
+}
+
+export abstract class ServiceRouter {
+    readonly router: Router;
+
+    constructor(path: string) {
+        this.router = new Router({ prefix: path });
+    }
+
+    public async getBodyValue(ctx: Context, key: string): Promise<any> {
+        try {
+            const body = ctx.state._parsedBody || await ctx.request.body.json();
+            ctx.state._parsedBody = body; // no point in reparsing
+            return body[key];
+        } catch (_error) {
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid request body");
+        }
+    }
+}
