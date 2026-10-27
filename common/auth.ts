@@ -20,6 +20,13 @@ function verifyJWT(token: string): object | null {
     }
 }
 
+interface AuthPayload {
+    id: string;
+    email: string;
+    roles: string[];
+    ip: string;
+}
+
 export function createAuthToken(id: string, email: string, roles: string[], ip: string): string {
     return generateJWT({ id, email, roles, ip });
 }
