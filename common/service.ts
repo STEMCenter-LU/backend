@@ -1,6 +1,9 @@
 import { Application, Context, Router } from "@oak/oak";
 import mongoose from 'mongoose';
 import { ServiceError } from "@common/error.ts";
+import { Program } from "@common/model/program.ts";
+import { School } from "@common/model/school.ts";
+import { User } from "@common/model/user.ts";
 
 // TODO: better logging
 export class Service {
@@ -10,14 +13,13 @@ export class Service {
 
     routers: Router[] = [];
 
+    private readonly connectionString?: string;
+
     constructor(name: string, connectionString?: string) {
         this.name = name;
         this.app = new Application();
         this.app.proxy = Deno.env.get("TRUST_PROXY") === "true"; // trust forwarded-for header
-
-        if (connectionString) {
-            mongoose.connect(connectionString).then(() => console.log(`Connected to MongoDB.`)).catch(err => console.error(`Failed to connect to MongoDB: ${err}`));
-        }
+        this.connectionString = connectionString;
 
         // TODO set this via env
         this.app.use(async (ctx, next) => {
@@ -49,11 +51,18 @@ export class Service {
     }
 
     async serve(portKey: string = "PORT") {
+        if (this.connectionString) {
+            await mongoose.connect(this.connectionString).then(() => console.log(`Connected to MongoDB.`)).catch(err => console.error(`Failed to connect to MongoDB: ${err}`));
+        }
+
+        await Program.init();
+        await School.init();
+        await User.init();
+
         for (const router of this.routers) {
             this.app.use(router.routes());
             this.app.use(router.allowedMethods());
         }
-
         const port = Deno.env.get(portKey);
         if (!port) throw new Error(`Port not found for key: ${portKey}`);
         console.log(`${this.name} service listening on port ${port}`);
