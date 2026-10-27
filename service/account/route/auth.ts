@@ -9,6 +9,7 @@ import { isValidObjectId } from "mongoose";
 import { Resend } from "npm:resend";
 import crypto from "node:crypto";
 import { HydratedDocument } from "mongoose";
+import { authMiddleware } from "@common/auth.ts";
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY")!);
 
