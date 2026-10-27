@@ -17,7 +17,7 @@ export class AuthRouter extends ServiceRouter {
         super("/api/v1/account/auth");
         this.router.post("/login", this.login);
         this.router.post("/register", this.register);
-        this.router.get("/verify-email", this.verifyEmail);
+        this.router.get("/verify-email", authMiddleware, this.verifyEmail);
     }
 
     private login = async (ctx: RouterContext<"/login">) => {
