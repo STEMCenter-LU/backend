@@ -1,4 +1,4 @@
-import { Schema, model } from "mongoose";
+import { Schema, Types, model } from "mongoose";
 
 export const USER_ROLES = ["student", "moderator", "admin"] as const;
 export type UserRole = typeof USER_ROLES[number];
@@ -6,6 +6,7 @@ export type UserRole = typeof USER_ROLES[number];
 export interface IUser {
     email: string;
     emailVerified: boolean;
+    emailToken?: string;
     passwordHash: string;
     firstName: string;
     lastName: string;
@@ -14,9 +15,9 @@ export interface IUser {
     suspended: boolean;
     suspendedUntil?: Date;
     suspensionReason?: string;
-    school?: Schema.Types.ObjectId;
-    program?: Schema.Types.ObjectId;
-    courses: Schema.Types.ObjectId[];
+    school?: string;
+    program?: string;
+    courses: string[];
     startStudyYear?: number;
     endStudyYear?: number;
     avatarUrl?: string;
@@ -41,6 +42,7 @@ const userSchema = new Schema<IUser>(
             trim: true,
             match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Invalid email address"],
         },
+        emailToken: { type: String },
         emailVerified: { type: Boolean, default: false },
         passwordHash: { type: String, required: true, select: false }, // REMINDER!!!!! NEVER RETURN THIS DOCUMENT RAW (sure its a hash but not a good look)
         firstName: { type: String, required: true, trim: true, maxlength: 50 },

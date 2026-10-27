@@ -48,6 +48,7 @@ export const ServiceError = {
     },
     ACCOUNT: {
         INVALID_CREDENTIALS: new Error(401, "Invalid email or password."),
+        EMAIL_ALREADY_REGISTERED: new Error(409, "This email address is already registered."),
         EMAIL_NOT_VERIFIED: new Error(403, "Your email address has not been verified."),
     }
 }
