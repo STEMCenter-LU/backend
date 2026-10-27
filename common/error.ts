@@ -44,5 +44,9 @@ export const ServiceError = {
         SERVER_ERROR: new Error(500, "An error occurred while processing your request."),
         NOT_FOUND: new Error(404, "The requested resource was not found."),
         MALFORMED_REQUEST: new Error(400, "{0}"),
+    },
+    ACCOUNT: {
+        INVALID_CREDENTIALS: new Error(401, "Invalid email or password."),
+        EMAIL_NOT_VERIFIED: new Error(403, "Your email address has not been verified."),
     }
 }

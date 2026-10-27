@@ -1,5 +1,6 @@
-import { Application, Router } from "@oak/oak";
+import { Application, Context, Router } from "@oak/oak";
 import mongoose from 'mongoose';
+import { ServiceError } from "@common/error.ts";
 
 // TODO: better logging
 export class Service {
@@ -66,5 +67,15 @@ export abstract class ServiceRouter {
 
     constructor(path: string) {
         this.router = new Router({ prefix: path });
+    }
+
+    public async getBodyValue(ctx: Context, key: string): Promise<any> {
+        try {
+            const body = ctx.state._parsedBody || await ctx.request.body.json();
+            ctx.state._parsedBody = body; // no point in reparsing
+            return body[key];
+        } catch (_error) {
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid request body");
+        }
     }
 }

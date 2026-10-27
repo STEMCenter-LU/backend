@@ -1,4 +1,4 @@
-import { Schema, model } from "mongoose";
+import { Schema, model, InferSchemaType } from "mongoose";
 
 export const USER_ROLES = ["student", "moderator", "admin"] as const;
 export type UserRole = typeof USER_ROLES[number];
@@ -65,3 +65,7 @@ userSchema.methods.toJSON = function () {
 };
 
 export const User = model("User", userSchema);
+
+export interface UserType extends InferSchemaType<typeof userSchema> {
+    isAlumni?: boolean; // computed property, not stored in DB
+}
