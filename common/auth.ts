@@ -1,8 +1,7 @@
 import { Middleware } from "@oak/oak";
 import jwt from "jsonwebtoken";
 import { ServiceError } from "@common/error.ts";
-import { UserType } from "@common/model/user.ts";
-import { HydratedDocument } from "mongoose";
+import { User, IUser, UserRole } from "@common/model/user.ts";
 
 function generateJWT(payload: object, expiresIn: string | number = "1h"): string {
     const secret = Deno.env.get("JWT_SECRET");
@@ -29,5 +28,29 @@ export const authMiddleware: Middleware = async (ctx, next) => {
     const auth = ctx.request.headers.get("Authorization");
     if (!auth || !auth.toLowerCase().startsWith("bearer ")) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
 
+    const token = auth.substring(7);
+    const payload = verifyJWT(token);
+    if (!payload) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
+
+    const {id, email, roles, ip} = payload as AuthPayload;
+
+    // not commited to this yet because ip may be weird on school networks, gonna leave this for now
+    // if (ctx.request.ip !== ip) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
+
+    const user = await User.findById(id);
+    if (!user) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
+
+    ctx.state.user = user;
     next();
+}
+
+export const roleMiddleware = (requiredRoles: UserRole[]): Middleware => {
+    return async (ctx, next) => {
+        const user: IUser = ctx.state.user;
+        if (!user) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
+        if (!user.roles.some((role) => requiredRoles.includes(role))) {
+            return ServiceError.COMMON.FORBIDDEN.send(ctx);
+        }
+        await next();
+    };
 }

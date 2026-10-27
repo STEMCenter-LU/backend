@@ -30,7 +30,7 @@ mongoose.connection.on("connected", async () => {
         console.log(`Default admin user created with email: ${Deno.env.get("DEFAULT_ADMIN_EMAIL")}`);
     }
 
-    // TODO: move this to school management service once it is created
+    // TODO: if we ever expand further then lakehead, this is planned for future dynamic systems
     if (await School.countDocuments() === 0) {
         console.log("No schools found in the database. Creating default school: Lakehead University");
         await School.create({

@@ -41,6 +41,7 @@ export class Error {
 export const ServiceError = {
     COMMON: {
         UNAUTHORIZED: new Error(401, "You must be logged in to access this resource."),
+        FORBIDDEN: new Error(403, "You do not have permission to access this resource."),
         SERVER_ERROR: new Error(500, "An error occurred while processing your request."),
         NOT_FOUND: new Error(404, "The requested resource was not found."),
         MALFORMED_REQUEST: new Error(400, "{0}"),

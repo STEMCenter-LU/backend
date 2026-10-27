@@ -1,9 +1,36 @@
-import { Schema, model, InferSchemaType } from "mongoose";
+import { Schema, model } from "mongoose";
 
 export const USER_ROLES = ["student", "moderator", "admin"] as const;
 export type UserRole = typeof USER_ROLES[number];
 
-const userSchema = new Schema(
+export interface IUser {
+    email: string;
+    emailVerified: boolean;
+    passwordHash: string;
+    firstName: string;
+    lastName: string;
+    lastLoginAt?: Date;
+    roles: UserRole[];
+    suspended: boolean;
+    suspendedUntil?: Date;
+    suspensionReason?: string;
+    school?: Schema.Types.ObjectId;
+    program?: Schema.Types.ObjectId;
+    courses: Schema.Types.ObjectId[];
+    startStudyYear?: number;
+    endStudyYear?: number;
+    avatarUrl?: string;
+    bio?: string;
+    rating: {
+        average: number;
+        count: number;
+    };
+
+    toJSON(): Omit<IUser, "passwordHash">;
+    isAlumni(): boolean;
+}
+
+const userSchema = new Schema<IUser>(
     {
         // identity
         email: {
@@ -60,12 +87,11 @@ userSchema.methods.toJSON = function () {
     const ret = this.toObject() as any; 
     delete ret.passwordHash;
     delete ret.__v;
-    ret.isAlumni = ret.endStudyYear && ret.endStudyYear < new Date().getFullYear();
     return ret;
 };
 
-export const User = model("User", userSchema);
-
-export interface UserType extends InferSchemaType<typeof userSchema> {
-    isAlumni?: boolean; // computed property, not stored in DB
+userSchema.methods.isAlumni = function () {
+    return this.endStudyYear && this.endStudyYear < new Date().getFullYear();
 }
+
+export const User = model<IUser>("User", userSchema)
