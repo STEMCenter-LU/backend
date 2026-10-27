@@ -1,4 +1,4 @@
-import { Schema } from "mongoose";
+import { Schema, model } from "mongoose";
 
 export const USER_ROLES = ["student", "moderator", "admin"] as const;
 export type UserRole = typeof USER_ROLES[number];
@@ -37,9 +37,9 @@ const userSchema = new Schema(
         suspensionReason: { type: String, trim: true, maxlength: 500 },
         
         // academics
-        school: { type: Schema.Types.ObjectId, ref: "School", required: true }, // TODO make schools modal
-        program: { type: Schema.Types.ObjectId, ref: "Program" }, // TODO make programs modal
-        courses: [{ type: Schema.Types.ObjectId, ref: "Course" }], // TODO make courses modal
+        school: { type: Schema.Types.ObjectId, ref: "School" }, // Not required, since admins might not have a school
+        program: { type: Schema.Types.ObjectId, ref: "Program" },
+        courses: [{ type: Schema.Types.ObjectId, ref: "Course" }],
         startStudyYear: { type: Number, min: 2000, max: 2400 },
         endStudyYear: { type: Number, min: 2000, max: 2400 },
 
@@ -63,3 +63,5 @@ userSchema.methods.toJSON = function () {
     ret.isAlumni = ret.endStudyYear && ret.endStudyYear < new Date().getFullYear();
     return ret;
 };
+
+export const User = model("User", userSchema);

@@ -3,9 +3,11 @@
     "@oak/oak": "jsr:@oak/oak@^17.2.0",
     "@common/": "./common/",
     "@service/": "./service/",
+    "bcrypt": "npm:bcrypt@^6.0.0",
+    "jsonwebtoken": "npm:jsonwebtoken@^9.0.3",
     "mongoose": "npm:mongoose@^9.11.4"
   },
   "tasks": {
-    "account-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.account --env-file=.env --watch service/account/server.ts"
+    "account-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.account --env-file=.env --allow-ffi --watch service/account/server.ts"
   }
 }

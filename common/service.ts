@@ -41,10 +41,10 @@ export class Service {
         })
     }
 
-    createRouter(path: string): Router {
-        const router = new Router({ prefix: path });
-        this.routers.push(router);
-        return router;
+    // takes multiple as args register(x, x, x, x)
+    register(...routers: ServiceRouter[]): this {
+        for (const r of routers) this.routers.push(r.router);
+        return this;
     }
 
     async serve(portKey: string = "PORT") {
@@ -61,12 +61,10 @@ export class Service {
     }
 }
 
-export class ServiceRouter {
-    readonly service: Service;
+export abstract class ServiceRouter {
     readonly router: Router;
 
-    constructor(service: Service, path: string) {
-        this.service = service;
-        this.router = service.createRouter(path);
+    constructor(path: string) {
+        this.router = new Router({ prefix: path });
     }
 }
