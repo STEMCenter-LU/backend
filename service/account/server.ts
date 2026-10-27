@@ -2,7 +2,7 @@ import { Service } from "@common/service.ts";
 import mongoose from "mongoose";
 import { User } from "@common/model/user.ts";
 import { School } from "@common/model/school.ts";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import { AccountRouter } from "@service/account/route/account.ts";
 import { AuthRouter } from "@service/account/route/auth.ts";
 
@@ -16,7 +16,7 @@ mongoose.connection.on("connected", async () => {
     if (await User.countDocuments() === 0) {
         console.log("No users found in the database. Creating default admin user");
 
-        const hash = await bcrypt.hash(Deno.env.get("DEFAULT_ADMIN_PASSWORD"), 10);
+        const hash = await bcrypt.hash(Deno.env.get("DEFAULT_ADMIN_PASSWORD")!, 10);
 
         await User.create({
             email: Deno.env.get("DEFAULT_ADMIN_EMAIL")!,

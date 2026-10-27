@@ -2,7 +2,7 @@ import { ServiceRouter } from "@common/service.ts";
 import { ServiceError } from "@common/error.ts";
 import { IUser, User } from "@common/model/user.ts";
 import { RouterContext } from "@oak/oak";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import { createAuthToken } from "@common/auth.ts";
 import { School } from "@common/model/school.ts";
 import { isValidObjectId } from "mongoose";
