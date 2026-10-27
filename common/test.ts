@@ -45,6 +45,9 @@ export class TestClient {
 
     get = <T = any>(path: string, token?: string) => this.request<T>("GET", path, { token });
     post = <T = any>(path: string, body?: any, token?: string) => this.request<T>("POST", path, { body, token });
+    put = <T = any>(path: string, body?: any, token?: string) => this.request<T>("PUT", path, { body, token });
+    delete = <T = any>(path: string, token?: string) => this.request<T>("DELETE", path, { token });
+    patch = <T = any>(path: string, body?: any, token?: string) => this.request<T>("PATCH", path, { body, token }); // unnecessary (who uses patch?) but here for completeness
 
     // helper for tests to get a token lol
     async loginAs(email: string, password: string) {
