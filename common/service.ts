@@ -4,6 +4,7 @@ import { ServiceError } from "@common/error.ts";
 import { Program } from "@common/model/program.ts";
 import { School } from "@common/model/school.ts";
 import { User } from "@common/model/user.ts";
+import { Listing } from "@common/model/listing.ts";
 
 // TODO: better logging
 export class Service {
@@ -58,6 +59,7 @@ export class Service {
         await Program.init();
         await School.init();
         await User.init();
+        await Listing.init();
 
         for (const router of this.routers) {
             this.app.use(router.routes());

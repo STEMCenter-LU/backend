@@ -1,0 +1,156 @@
+import { ServiceRouter } from "@common/service.ts";
+import { ServiceError } from "@common/error.ts";
+import { IUser } from "@common/model/user.ts";
+import { Listing } from "@common/model/listing.ts";
+import { RouterContext } from "@oak/oak";
+import { isValidObjectId } from "mongoose";
+import { authMiddleware } from "@common/auth.ts";
+
+export class ListingRouter extends ServiceRouter {
+    constructor() {
+        super("/api/v1/listing");
+
+        this.router.get("/", this.getAllListings);
+        this.router.get("/:id", this.getListingById);
+        this.router.delete("/:id", authMiddleware, this.deleteListingById);
+        this.router.post("/", authMiddleware, this.createListing);
+        this.router.put("/:id", authMiddleware, this.updateListingById);
+    }
+
+    private getAllListings = async (ctx: RouterContext<"/">) => {
+        // get all listings from the database, will need to refactor this to support pagination and filtering in the future
+        const listings = await Listing.find().populate("Owner");
+        ctx.response.status = 200;
+        ctx.response.body = listings.map(listing => listing.toJSON());
+    }
+
+    private getListingById = async (ctx: RouterContext<"/:id">) => {
+        // get the listing ID from the request parameters
+        const listingId = ctx.params.id;
+
+        const listing = await Listing.findById(listingId).populate("Owner");
+        if (!listing) return ServiceError.COMMON.NOT_FOUND.send(ctx);
+
+        ctx.response.status = 200;
+        ctx.response.body = listing.toJSON();
+    };
+
+    private createListing = async (ctx: RouterContext<"/">) => {
+        // get all of the listing data from the request body
+        const title = await this.getBodyValue(ctx, "title");
+        const descriptionText = await this.getBodyValue(ctx, "descriptionText");
+        const imageUrl = await this.getBodyValue(ctx, "imageUrl");
+        const price = await this.getBodyValue(ctx, "price");
+        const quantity = await this.getBodyValue(ctx, "quantity");
+
+        if (!descriptionText || !price || !title || !imageUrl) {
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing required fields");
+        }
+
+        const user: IUser = ctx.state.user!;
+        try {
+            const newListing = new Listing({
+                title,
+                descriptionText,
+                imageUrl,
+                price,
+                quantity,
+                Owner: user,
+            });
+            await newListing.save();
+        } catch (err) {
+            return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to create listing");
+        }
+
+        ctx.response.status = 201;
+        ctx.response.body = { message: "Listing created successfully" };
+    }
+
+    private deleteListingById = async (ctx: RouterContext<"/:id">) => {
+        // get current listing ID from the request parameters
+        const listingId = ctx.params.id;
+        if (!isValidObjectId(listingId)) {
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid listing ID");
+        }
+        // get the user from the request state (set by the auth middleware)
+        const user: IUser = ctx.state.user!;
+        if (!user) {
+            return ServiceError.COMMON.UNAUTHORIZED.send(ctx, "User not authenticated");
+        }
+        
+        const listing = await Listing.findById(listingId);
+        if (!listing) {
+            return ServiceError.COMMON.NOT_FOUND.send(ctx, "Listing not found");
+        }
+
+        // if the user is not the owner of the listing, return an error
+        if (listing.Owner.toString() !== user._id?.toString() && !user.roles.includes("admin")) {
+            return ServiceError.COMMON.FORBIDDEN.send(ctx, "User not authorized to delete this listing");
+        }
+
+        // delete the listing
+        try {
+            await listing.deleteOne();
+            ctx.response.status = 200;
+            ctx.response.body = { message: "Listing deleted successfully" };
+        } catch (err) {
+            return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to delete listing");
+        }
+
+        ctx.response.status = 200;
+        ctx.response.body = { message: "Listing deleted successfully" };
+    }
+
+    private updateListingById = async (ctx: RouterContext<"/:id">) => 
+    {
+        // very similar to deleteListingById, but instead of deleting the listing, we update it
+        // check submitted fields
+        const title = await this.getBodyValue(ctx, "title");
+        const descriptionText = await this.getBodyValue(ctx, "descriptionText");
+        const imageUrl = await this.getBodyValue(ctx, "imageUrl");
+        const price = await this.getBodyValue(ctx, "price");
+        const quantity = await this.getBodyValue(ctx, "quantity");
+
+        // get current listing ID from the request parameters
+        const listingId = ctx.params.id;
+        if (!isValidObjectId(listingId)) {
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid listing ID");
+        }
+        // get the user from the request state (set by the auth middleware)
+        const user: IUser = ctx.state.user!;
+        if (!user) {
+            return ServiceError.COMMON.UNAUTHORIZED.send(ctx, "User not authenticated");
+        }
+        
+        const listing = await Listing.findById(listingId);
+        if (!listing) {
+            return ServiceError.COMMON.NOT_FOUND.send(ctx, "Listing not found");
+        }
+
+        // if the user is not the owner of the listing, return an error
+        if (listing.Owner.toString() !== user._id?.toString() && !user.roles.includes("admin")) {
+            return ServiceError.COMMON.FORBIDDEN.send(ctx, "User not authorized to delete this listing");
+        }
+
+        // update the listing
+        if (title) listing.title = title;
+        if (descriptionText) listing.descriptionText = descriptionText;
+        if (imageUrl) listing.imageUrl = imageUrl;
+        if (price) listing.price = price;
+        if (quantity) listing.quantity = quantity;
+        
+        try {
+            await listing.save();
+            ctx.response.status = 200;
+            // populate the Owner field before sending the response
+            await listing.populate("Owner");
+            ctx.response.body = listing.toJSON();
+        } catch (err) {
+            return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to update listing");
+        }
+
+        ctx.response.status = 200;
+        ctx.response.body = listing.toJSON();
+    }
+
+}
