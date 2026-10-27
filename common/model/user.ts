@@ -4,6 +4,7 @@ export const USER_ROLES = ["student", "moderator", "admin"] as const;
 export type UserRole = typeof USER_ROLES[number];
 
 export interface IUser {
+    _id?: string;
     email: string;
     emailVerified: boolean;
     emailToken?: string;
@@ -68,7 +69,6 @@ const userSchema = new Schema<IUser>(
         // academics
         school: { type: Schema.Types.ObjectId, ref: "School" }, // Not required, since admins might not have a school
         program: { type: Schema.Types.ObjectId, ref: "Program" },
-        courses: [{ type: Schema.Types.ObjectId, ref: "Course" }],
         startStudyYear: { type: Number, min: 2000, max: 2400 },
         endStudyYear: { type: Number, min: 2000, max: 2400 },
 

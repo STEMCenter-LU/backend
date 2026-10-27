@@ -5,7 +5,9 @@
     "@service/": "./service/",
     "bcrypt": "npm:bcrypt@^6.0.0",
     "jsonwebtoken": "npm:jsonwebtoken@^9.0.3",
-    "mongoose": "npm:mongoose@^9.11.4"
+    "mongoose": "npm:mongoose@^9.11.4",
+    "nanoid": "npm:nanoid@^6.0.2",
+    "resend": "npm:resend@^6.34.1"
   },
   "tasks": {
     "account-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.account --env-file=.env --allow-ffi --watch service/account/server.ts"

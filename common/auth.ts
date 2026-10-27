@@ -44,11 +44,14 @@ export const authMiddleware: Middleware = async (ctx, next) => {
     // not commited to this yet because ip may be weird on school networks, gonna leave this for now
     // if (ctx.request.ip !== ip) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
 
-    const user = await User.findById(id);
+    const user = await User.findById(id)
+        .populate("school")
+        .populate("program");
+        
     if (!user) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
 
     ctx.state.user = user;
-    next();
+    await next();
 }
 
 export const roleMiddleware = (requiredRoles: UserRole[]): Middleware => {

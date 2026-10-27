@@ -6,12 +6,25 @@ import bcrypt from "bcrypt";
 import { createAuthToken } from "@common/auth.ts";
 import { School } from "@common/model/school.ts";
 import { isValidObjectId } from "mongoose";
-import { Resend } from "npm:resend";
-import crypto from "node:crypto";
+import { Resend } from "resend";
+import { nanoid } from "nanoid";
 import { HydratedDocument } from "mongoose";
 import { authMiddleware } from "@common/auth.ts";
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY")!);
+
+function sendEmailVerification(user: HydratedDocument<IUser>) {
+    if (user.emailVerified) return;
+    if (!user.emailToken) return;
+
+    resend.emails.send({
+        from: 'support@resend.vops.cc',
+        to: user.email,
+        subject: 'Welcome to the STEM Center!',
+        html: 'Your verification token is: <strong>' + user.emailToken + '</strong>'
+    });
+}
+        
 
 export class AuthRouter extends ServiceRouter {
     constructor() {
@@ -19,6 +32,7 @@ export class AuthRouter extends ServiceRouter {
         this.router.post("/login", this.login);
         this.router.post("/register", this.register);
         this.router.get("/verify-email", authMiddleware, this.verifyEmail);
+        this.router.get("/resend-verification", authMiddleware, this.resendVerificationEmail);
     }
 
     private login = async (ctx: RouterContext<"/login">) => {
@@ -45,21 +59,28 @@ export class AuthRouter extends ServiceRouter {
         const password: string = await this.getBodyValue(ctx, "password");
         const firstName: string = await this.getBodyValue(ctx, "firstName");
         const lastName: string = await this.getBodyValue(ctx, "lastName");
-        const schoolId: string = await this.getBodyValue(ctx, "school");
+        const schoolId: string = await this.getBodyValue(ctx, "school"); // OPTION CHECKS EMAIL
         const startStudyYear: number = await this.getBodyValue(ctx, "startStudyYear");
         const endStudyYear: number = await this.getBodyValue(ctx, "endStudyYear");
 
-        if (!email || !password || !firstName || !lastName || !schoolId || !startStudyYear || !endStudyYear) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing required fields");
-        if (!isValidObjectId(schoolId)) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid school ID");
+        if (!email || !password || !firstName || !lastName || !startStudyYear || !endStudyYear) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing required fields");
 
         const existingUser = await User.findOne({ email });
         if (existingUser) return ServiceError.ACCOUNT.EMAIL_ALREADY_REGISTERED.send(ctx);
 
-        const school = await School.findById(schoolId);
-        if (!school) return ServiceError.COMMON.NOT_FOUND.send(ctx, "School not found");
+        let school;
+        if (schoolId && !isValidObjectId(schoolId)) {
+            school = await School.findById(schoolId);
+            if (!school) return ServiceError.COMMON.NOT_FOUND.send(ctx, "School not found");
 
-        const emailDomain = email.split("@")[1].toLowerCase();
-        if (!school.emailDomains.includes(emailDomain)) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email domain does not match " + school.name);
+            const emailDomain = email.split("@")[1].toLowerCase();
+            if (!school.emailDomains.includes(emailDomain)) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email domain does not match " + school.name);
+        } else {
+            const emailDomain = email.split("@")[1].toLowerCase();
+            school = await School.findOne({ emailDomains: emailDomain });
+            if (!school) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email domain does not match any registered school");
+        }
+        
 
         const passwordHash = await bcrypt.hash(password, 10);
 
@@ -74,11 +95,11 @@ export class AuthRouter extends ServiceRouter {
                 school: school._id.toString(),
                 startStudyYear,
                 endStudyYear,
-                emailToken: crypto.randomBytes(32).toString("hex"),
+                emailToken: nanoid(6),
             });
 
             resend.emails.send({
-                from: 'onboarding@resend.dev',
+                from: 'support@resend.vops.cc',
                 to: email,
                 subject: 'Welcome to STEM! Please verify your email!',
                 html: 'Your verification token is: <strong>' + newUser.emailToken + '</strong>'
@@ -108,5 +129,22 @@ export class AuthRouter extends ServiceRouter {
         user.emailVerified = true;
         user.emailToken = undefined;
         await user.save();
+
+        ctx.response.status = 200;
+        ctx.response.body = { message: "Email verified successfully!" };
+    }
+
+    private resendVerificationEmail = async (ctx: RouterContext<"/resend-verification">) => {
+        const user: HydratedDocument<IUser> = ctx.state.user!;
+        if (user.emailVerified) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email already verified");
+        console.log("Resending verification email to:", user.email);
+
+        user.emailToken = nanoid(6);
+        await user.save();
+
+        sendEmailVerification(user);
+
+        ctx.response.status = 200;
+        ctx.response.body = { message: "Verification email resent successfully" };
     }
 }

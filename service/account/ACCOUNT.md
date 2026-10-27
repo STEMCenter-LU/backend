@@ -18,5 +18,5 @@ POST /api/v1/account/auth/login
 body: { email: string, password: string }
 response: 200 { success: true, token: string, user: User } | 401 { success: false, message: "Invalid email or password" }
 
-GET /api/v1/account/auth/verify-email/:token
+GET /api/v1/account/auth/verify-email?token=token
 response: 200 { success: true, message: "Email verified!" } | 400 { success: false, message: "Invalid or expired token" }
