@@ -10,6 +10,7 @@
     "resend": "npm:resend@^6.34.1"
   },
   "tasks": {
-    "account-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.account --env-file=.env --allow-ffi --watch service/account/server.ts"
+    "account-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.account --env-file=.env --allow-ffi --watch service/account/server.ts",
+    "listing-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.account --env-file=.env --allow-ffi --watch service/listing/server.ts"
   }
 }

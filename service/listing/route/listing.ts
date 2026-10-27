@@ -1,10 +1,11 @@
 import { ServiceRouter } from "@common/service.ts";
 import { ServiceError } from "@common/error.ts";
 import { IUser } from "@common/model/user.ts";
-import { Listing } from "@common/model/listing.ts";
+import { IListing, Listing } from "@common/model/listing.ts";
 import { RouterContext } from "@oak/oak";
 import { isValidObjectId } from "mongoose";
 import { authMiddleware } from "@common/auth.ts";
+import { HydratedDocument } from "mongoose";
 
 export class ListingRouter extends ServiceRouter {
     constructor() {
@@ -19,7 +20,7 @@ export class ListingRouter extends ServiceRouter {
 
     private getAllListings = async (ctx: RouterContext<"/">) => {
         // get all listings from the database, will need to refactor this to support pagination and filtering in the future
-        const listings = await Listing.find();
+        const listings = await Listing.find().populate("Owner");
         ctx.response.status = 200;
         ctx.response.body = listings.map(listing => listing.toJSON());
     }
@@ -28,7 +29,7 @@ export class ListingRouter extends ServiceRouter {
         // get the listing ID from the request parameters
         const listingId = ctx.params.id;
 
-        const listing = await Listing.findById(listingId);
+        const listing = await Listing.findById(listingId).populate("Owner");
         if (!listing) return ServiceError.COMMON.NOT_FOUND.send(ctx);
 
         ctx.response.status = 200;
@@ -57,6 +58,9 @@ export class ListingRouter extends ServiceRouter {
         } catch (err) {
             return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to create listing");
         }
+
+        ctx.response.status = 201;
+        ctx.response.body = { message: "Listing created successfully" };
     }
 
     private deleteListingById = async (ctx: RouterContext<"/:id">) => {
@@ -90,6 +94,8 @@ export class ListingRouter extends ServiceRouter {
             return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to delete listing");
         }
 
+        ctx.response.status = 200;
+        ctx.response.body = { message: "Listing deleted successfully" };
     }
 
     private updateListingById = async (ctx: RouterContext<"/:id">) => 
@@ -129,10 +135,15 @@ export class ListingRouter extends ServiceRouter {
         try {
             await listing.save();
             ctx.response.status = 200;
+            // populate the Owner field before sending the response
+            await listing.populate("Owner");
             ctx.response.body = listing.toJSON();
         } catch (err) {
             return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to update listing");
         }
+
+        ctx.response.status = 200;
+        ctx.response.body = listing.toJSON();
     }
 
 }
