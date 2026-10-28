@@ -10,12 +10,7 @@ import { createTestClient, objectToReadableStream } from "@common/test.ts";
 const { service: accountService, client: accountClient } = await createTestClient("Account", new AuthRouter(), new AccountRouter());
 const { service: listingService, client: listingClient } = await createTestClient("Listing", new ListingRouter());
 
-const loginRes =  await accountClient.post("/api/v1/account/auth/login", {
-        email: Deno.env.get("DEFAULT_ADMIN_EMAIL")!,
-        password: Deno.env.get("DEFAULT_ADMIN_PASSWORD")!,
-    });
-
-const token = loginRes.body.token!;
+const token = await accountClient.loginAs(Deno.env.get("DEFAULT_ADMIN_EMAIL")!, Deno.env.get("DEFAULT_ADMIN_PASSWORD")!);
 
 const valid_listing = {
     title: "Test Listing",
