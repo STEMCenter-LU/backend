@@ -65,11 +65,14 @@ export class Service {
             this.app.use(router.routes());
             this.app.use(router.allowedMethods());
         }
-        const port = Deno.env.get(portKey);
-        if (!port) throw new Error(`Port not found for key: ${portKey}`);
-        console.log(`${this.name} service listening on port ${port}`);
-        await this.app.listen({ port: +port })
-        console.log(`${this.name} service stopped`);
+
+        if (portKey != "UNIT_TEST") {
+            const port = Deno.env.get(portKey);
+            if (!port) throw new Error(`Port not found for key: ${portKey}`);
+            console.log(`${this.name} service listening on port ${port}`);
+            await this.app.listen({ port: +port })
+            console.log(`${this.name} service stopped`);
+        }
     }
 }
 

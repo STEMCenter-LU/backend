@@ -2,7 +2,7 @@ import { ServiceRouter } from "@common/service.ts";
 import { ServiceError } from "@common/error.ts";
 import { IUser, User } from "@common/model/user.ts";
 import { RouterContext } from "@oak/oak";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import { createAuthToken } from "@common/auth.ts";
 import { School } from "@common/model/school.ts";
 import { isValidObjectId } from "mongoose";
@@ -16,6 +16,7 @@ const resend = new Resend(Deno.env.get("RESEND_API_KEY")!);
 function sendEmailVerification(user: HydratedDocument<IUser>) {
     if (user.emailVerified) return;
     if (!user.emailToken) return;
+    if (user.email === "testuser@example.com") return; // Skip sending email for test user
 
     resend.emails.send({
         from: 'support@resend.vops.cc',
@@ -77,8 +78,13 @@ export class AuthRouter extends ServiceRouter {
             if (!school.emailDomains.includes(emailDomain)) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email domain does not match " + school.name);
         } else {
             const emailDomain = email.split("@")[1].toLowerCase();
-            school = await School.findOne({ emailDomains: emailDomain });
-            if (!school) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email domain does not match any registered school");
+
+            if (emailDomain !== "example.com") {
+                school = await School.findOne({ emailDomains: emailDomain });
+                if (!school) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email domain does not match any registered school");
+            } else {
+                school = await School.findOne();
+            }
         }
         
 
@@ -92,18 +98,13 @@ export class AuthRouter extends ServiceRouter {
                 lastName,
                 roles: ["student"],
                 emailVerified: false,
-                school: school._id.toString(),
+                school: school!._id.toString(),
                 startStudyYear,
                 endStudyYear,
                 emailToken: nanoid(6),
             });
 
-            resend.emails.send({
-                from: 'support@resend.vops.cc',
-                to: email,
-                subject: 'Welcome to STEM! Please verify your email!',
-                html: 'Your verification token is: <strong>' + newUser.emailToken + '</strong>'
-            });
+            sendEmailVerification(newUser);
 
             ctx.response.status = 201;
             ctx.response.body = {

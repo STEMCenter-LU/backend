@@ -27,7 +27,9 @@ export class ListingRouter extends ServiceRouter {
     private getListingById = async (ctx: RouterContext<"/:id">) => {
         // get the listing ID from the request parameters
         const listingId = ctx.params.id;
-
+        if (!isValidObjectId(listingId)) {
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid listing ID");
+        }
         const listing = await Listing.findById(listingId).populate("Owner");
         if (!listing) return ServiceError.COMMON.NOT_FOUND.send(ctx);
 
@@ -58,12 +60,12 @@ export class ListingRouter extends ServiceRouter {
                 Owner: user,
             });
             await newListing.save();
+            newListing.populate("Owner");
+            ctx.response.status = 201;
+            ctx.response.body = { message: "Listing created successfully", listing: newListing.toJSON() };
         } catch (err) {
             return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to create listing");
         }
-
-        ctx.response.status = 201;
-        ctx.response.body = { message: "Listing created successfully" };
     }
 
     private deleteListingById = async (ctx: RouterContext<"/:id">) => {

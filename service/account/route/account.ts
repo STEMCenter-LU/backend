@@ -10,7 +10,7 @@ export class AccountRouter extends ServiceRouter {
         super("/api/v1/account");
         this.router.get("/", authMiddleware, this.getMe);
         this.router.get("/:id", authMiddleware, this.getById);
-        this.router.delete("/:id", authMiddleware, roleMiddleware(["admin"]), this.deleteById);
+        this.router.delete("/:id", authMiddleware, this.deleteById);
     }
 
     private getMe = (ctx: RouterContext<"/">) => {
@@ -38,8 +38,15 @@ export class AccountRouter extends ServiceRouter {
         const userId = ctx.params.id;
         if (!isValidObjectId(userId)) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid user ID");
 
-        const user = await User.findByIdAndDelete(userId);
+        const user = await User.findById(userId);
         if (!user) return ServiceError.COMMON.NOT_FOUND.send(ctx);
+
+        const requestingUser: IUser = ctx.state.user;
+        if (requestingUser._id!.toString() !== userId && !requestingUser.roles.includes("admin")) {
+            return ServiceError.COMMON.FORBIDDEN.send(ctx, "You do not have permission to delete this user");
+        }
+
+        await User.findByIdAndDelete(userId);
 
         ctx.response.status = 200;
         ctx.response.body = { message: "User deleted successfully" };
