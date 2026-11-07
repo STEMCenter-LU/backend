@@ -7,6 +7,7 @@ export interface IListing {
     price: number;
     quantity?: number;
     Owner: Schema.Types.ObjectId;
+    tags?: string[];
 }
 
 const listingSchema = new Schema<IListing>(
@@ -17,6 +18,7 @@ const listingSchema = new Schema<IListing>(
         price: { type: Number, required: true, min: 0 },
         quantity: { type: Number, min: 0 },
         Owner: { type: Schema.Types.ObjectId, ref: "User", required: true },
+        tags: { type: [String], default: [] }
     },
     {
         timestamps: true, // createdAt, updatedAt

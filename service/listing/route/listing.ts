@@ -44,6 +44,7 @@ export class ListingRouter extends ServiceRouter {
         const imageUrl = await this.getBodyValue(ctx, "imageUrl");
         const price = await this.getBodyValue(ctx, "price");
         const quantity = await this.getBodyValue(ctx, "quantity");
+        const tags = await this.getBodyValue(ctx, "tags");
 
         if (!descriptionText || !price || !title || !imageUrl) {
             return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing required fields");
@@ -58,6 +59,7 @@ export class ListingRouter extends ServiceRouter {
                 price,
                 quantity,
                 Owner: user,
+                tags,
             });
             await newListing.save();
             newListing.populate("Owner");
@@ -112,6 +114,7 @@ export class ListingRouter extends ServiceRouter {
         const imageUrl = await this.getBodyValue(ctx, "imageUrl");
         const price = await this.getBodyValue(ctx, "price");
         const quantity = await this.getBodyValue(ctx, "quantity");
+        const tags = await this.getBodyValue(ctx, "tags");
 
         // get current listing ID from the request parameters
         const listingId = ctx.params.id;
@@ -140,6 +143,7 @@ export class ListingRouter extends ServiceRouter {
         if (imageUrl) listing.imageUrl = imageUrl;
         if (price) listing.price = price;
         if (quantity) listing.quantity = quantity;
+        if (tags) listing.tags = tags;
         
         try {
             await listing.save();

@@ -18,6 +18,7 @@ const valid_listing = {
     imageUrl: "https://example.com/image.jpg",
     price: 100,
     quantity: 10,
+    tags: ["test", "listing"],
 };
 
 const invalid_listing = {
@@ -85,6 +86,7 @@ const updatedListing = {
     imageUrl: "https://example.com/updated-image.jpg",
     price: 150,
     quantity: 5,
+    tags: ["updated", "test", "listing"],
 };
 
 Deno.test("Edit Listing By Valid ID", async () => {

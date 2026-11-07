@@ -20,7 +20,7 @@ Deno.test("Account Login", async () => {
 });
 
 Deno.test("Account Registration and Deletion", async () => {
-    const email = `testuser@example.com`;
+    const email = `testuser@lakeheadu.ca`;
     const password = "TestPassword123!";
     const firstName = "Bob";
     const lastName = "Smith";
