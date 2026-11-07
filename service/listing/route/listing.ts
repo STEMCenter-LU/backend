@@ -15,11 +15,32 @@ export class ListingRouter extends ServiceRouter {
         this.router.delete("/:id", authMiddleware, this.deleteListingById);
         this.router.post("/", authMiddleware, this.createListing);
         this.router.put("/:id", authMiddleware, this.updateListingById);
+    
+        
     }
+    private escapeRegex = (value: string) =>
+            value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     private getAllListings = async (ctx: RouterContext<"/">) => {
         // get all listings from the database, will need to refactor this to support pagination and filtering in the future
-        const listings = await Listing.find().populate("Owner");
+        const params = ctx.request.url.searchParams;
+        const limit = parseInt(params.get("limit") || "10");
+        // const page = parseInt(params.get("page") || "1"); scaffold for pagination, not implemented yet
+        // const skip = (page - 1) * limit; scaffold for pagination, not implemented yet
+
+        const search = this.escapeRegex(params.get("q") || ""); // escape the search term
+
+        const query: Record<string, any> = {};
+        if (search) {
+            query.$or = [  // match title desctiption or tags with search term, case insensitive
+                { title: { $regex: search, $options: "i" } },
+                { descriptionText: { $regex: search, $options: "i" } },
+                { tags: { $regex: search, $options: "i" } }
+            ]
+        }
+
+        const listings = await Listing.find(query).populate("Owner").sort({ createdAt: -1 }).limit(limit); // .skip(skip); scaffold for pagination, not implemented yet
+
         ctx.response.status = 200;
         ctx.response.body = listings.map(listing => listing.toJSON());
     }
