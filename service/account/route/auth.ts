@@ -25,6 +25,24 @@ function sendEmailVerification(user: HydratedDocument<IUser>) {
         html: 'Your verification token is: <strong>' + user.emailToken + '</strong>'
     });
 }
+
+function issuePasswordReset(user: HydratedDocument<IUser>) {
+    user.resetToken = { issuedAt: new Date(), token: nanoid(32) };
+
+    user.save().then(() => {
+        const url = Deno.env.get("FRONTEND_URL")!;
+        resend.emails.send({
+            from: 'support@resend.vops.cc',
+            to: user.email,
+            subject: 'Password Reset Request',
+            html: 'You requested a password reset. Click the link below to reset your password:<br><br>' +
+                '<a href="' + url + '/reset-password?token=' + user.resetToken!.token + '">Reset Password</a><br><br>' +
+                'If you did not request this, please ignore this email.'
+        });
+    }).catch((err) => {
+        console.error("Error saving user reset token:", err);
+    });
+}
         
 
 export class AuthRouter extends ServiceRouter {
@@ -34,6 +52,8 @@ export class AuthRouter extends ServiceRouter {
         this.router.post("/register", this.register);
         this.router.get("/verify-email", authMiddleware, this.verifyEmail);
         this.router.get("/resend-verification", authMiddleware, this.resendVerificationEmail);
+        this.router.post("/request-reset", this.requestReset);
+        this.router.post("/reset-password", this.resetPassword);
     }
 
     private login = async (ctx: RouterContext<"/login">) => {
@@ -147,5 +167,11 @@ export class AuthRouter extends ServiceRouter {
 
         ctx.response.status = 200;
         ctx.response.body = { message: "Verification email resent successfully" };
+    }
+
+    private requestReset = async (ctx: RouterContext<"/request-reset">) => {
+    }
+
+    private resetPassword = async (ctx: RouterContext<"/reset-password">) => {
     }
 }
