@@ -14,6 +14,7 @@
     "test": "deno test --allow-all --env-file=.env --env-file=.env.account  --env-file=.env.listing",
 
     "account-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.account --env-file=.env --allow-ffi --watch service/account/server.ts",
-    "listing-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.listing --env-file=.env --allow-ffi --watch service/listing/server.ts"
+    "listing-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.listing --env-file=.env --allow-ffi --watch service/listing/server.ts",
+    "chat-dev": "deno run --allow-net --allow-sys --allow-read --allow-env --env-file=.env.chat --env-file=.env --allow-ffi --watch service/chat/server.ts"
   }
 }
