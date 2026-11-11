@@ -7,6 +7,10 @@ import { isValidObjectId } from "mongoose";
 import { authMiddleware } from "@common/auth.ts";
 
 export class ListingRouter extends ServiceRouter {
+    private static readonly MAX_LISTINGS_PER_PAGE = 100;
+    private static readonly DEFAULT_LISTINGS_PER_PAGE = 10;
+    private static readonly MIN_LISTINGS_PER_PAGE = 1;
+
     constructor() {
         super("/api/v1/listing");
 
@@ -15,10 +19,6 @@ export class ListingRouter extends ServiceRouter {
         this.router.delete("/:id", authMiddleware, this.deleteListingById);
         this.router.post("/", authMiddleware, this.createListing);
         this.router.put("/:id", authMiddleware, this.updateListingById);
-    
-        const MAX_LISTINGS_PER_PAGE = 100;
-        const DEFAULT_LISTINGS_PER_PAGE = 10;
-        const MIN_LISTINGS_PER_PAGE = 1;
     }
     private escapeRegex = (value: string) =>
             value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -26,14 +26,15 @@ export class ListingRouter extends ServiceRouter {
     private getAllListings = async (ctx: RouterContext<"/">) => {
         // get all listings from the database, will need to refactor this to support pagination and filtering in the future
         const params = ctx.request.url.searchParams;
+        let limit: number;
         try {
-            const limit = parseInt(params.get("limit") || this.DEFAULT_LISTINGS_PER_PAGE.toString()); 
+            limit = parseInt(params.get("limit") || ListingRouter.DEFAULT_LISTINGS_PER_PAGE.toString()); 
             // limit the number of listings returned
-            if (limit < this.MIN_LISTINGS_PER_PAGE) {
-                limit = this.MIN_LISTINGS_PER_PAGE;
+            if (limit < ListingRouter.MIN_LISTINGS_PER_PAGE) {
+                limit = ListingRouter.MIN_LISTINGS_PER_PAGE;
             }
-            else if (limit > this.MAX_LISTINGS_PER_PAGE) {
-                limit = this.MAX_LISTINGS_PER_PAGE;
+            else if (limit > ListingRouter.MAX_LISTINGS_PER_PAGE) {
+                limit = ListingRouter.MAX_LISTINGS_PER_PAGE;
             }
         } catch (error) {
             return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid limit parameter");
