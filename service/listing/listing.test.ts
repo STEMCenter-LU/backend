@@ -58,6 +58,37 @@ Deno.test("Get All Listings", async () => {
     assertEquals(Array.isArray(body), true);
 });
 
+// test for getting listings with a search query
+Deno.test("Get Listings With Search Query", async () => {
+    // First, create a listing to ensure there is at least one listing to search for
+    const createRes = await listingClient.post("/api/v1/listing", valid_listing, token);
+    const listingId = createRes.body.listing._id;
+
+
+    const { status, body } = await listingClient.get("/api/v1/listing?q=Test Listing");
+    assertEquals(status, 200);
+    assertExists(body);
+    assertEquals(Array.isArray(body), true);
+
+    // ensure that the created listing is in the search results
+    const foundListing = body.find((listing: any) => listing._id === listingId);
+    assertExists(foundListing);
+
+    // remove the listing after creation to avoid cluttering the database
+    await listingClient.delete(`/api/v1/listing/${listingId}`, token);
+});
+
+// test for getting listings with a limit query
+Deno.test("Get Listings With Limit Query", async () => {
+    const { status, body } = await listingClient.get("/api/v1/listing?limit=5");
+    assertEquals(status, 200);
+    assertExists(body);
+    assertEquals(Array.isArray(body), true);
+    assertEquals(body.length <= 5, true);
+});
+
+
+
 Deno.test("Get Listing By Valid ID", async () => {
     // First, create a listing to get its ID
     const createRes = await listingClient.post("/api/v1/listing", valid_listing, token);
