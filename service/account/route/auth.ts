@@ -12,6 +12,7 @@ import { HydratedDocument } from "mongoose";
 import { authMiddleware } from "@common/auth.ts";
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY")!);
+const RESET_COOLDOWN = 5 * 60 * 1000; // 15 minutes
 
 function sendEmailVerification(user: HydratedDocument<IUser>) {
     if (user.emailVerified) return;
@@ -170,8 +171,40 @@ export class AuthRouter extends ServiceRouter {
     }
 
     private requestReset = async (ctx: RouterContext<"/request-reset">) => {
+        const email: string = await this.getBodyValue(ctx, "email");
+        if (!email) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing email");
+
+        const user = await User.findOne({ email });
+        if (user) {
+            if (!user.emailVerified) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Email not verified");
+
+            // make sure the user hasn't requested a reset in the last X min
+            if (user.resetToken && user.resetToken.issuedAt && (new Date().getTime() - user.resetToken.issuedAt.getTime()) < RESET_COOLDOWN) {
+                return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Please wait before requesting another password reset!");
+            }
+
+            issuePasswordReset(user);
+        }
+
+        ctx.response.status = 200;
+        ctx.response.body = { message: "If the email exists, a password reset link has been sent." };
     }
 
     private resetPassword = async (ctx: RouterContext<"/reset-password">) => {
+        const token: string = await this.getBodyValue(ctx, "token");
+        const newPassword: string = await this.getBodyValue(ctx, "newPassword");
+        if (!token || !newPassword) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing token or new password");
+
+        const user = await User.findOne({ "resetToken.token": token });
+        if (!user) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid token");
+        if (!user.resetToken || !user.resetToken.issuedAt) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid token");
+        if ((new Date().getTime() - user.resetToken.issuedAt.getTime()) > RESET_COOLDOWN) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Token has expired");
+
+        user.resetToken = undefined;
+        user.passwordHash = await bcrypt.hash(newPassword, 10);
+        await user.save();
+        
+        ctx.response.status = 200;
+        ctx.response.body = { message: "Password reset successfully!" };
     }
 }

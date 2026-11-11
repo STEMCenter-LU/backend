@@ -23,7 +23,7 @@ export interface IUser {
     endStudyYear?: number;
     avatarUrl?: string;
     bio?: string;
-    resetToken: { issuedAt: Date; token: string; } | null;
+    resetToken?: { issuedAt: Date; token: string; } | null;
     createdAt?: Date;
     updatedAt?: Date;
     rating: {
@@ -89,7 +89,7 @@ const userSchema = new Schema<IUser>(
                 issuedAt: { type: Date, required: true },
                 token: { type: String, required: true },
             },
-            default: null,
+            default: null
         },
     },
     {
