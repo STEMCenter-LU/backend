@@ -27,7 +27,6 @@ export class ListingRouter extends ServiceRouter {
         const limit = parseInt(params.get("limit") || "10");
         // const page = parseInt(params.get("page") || "1"); scaffold for pagination, not implemented yet
         // const skip = (page - 1) * limit; scaffold for pagination, not implemented yet
-
         const search = this.escapeRegex(params.get("q") || ""); // escape the search term
 
         const query: Record<string, any> = {};
@@ -39,7 +38,7 @@ export class ListingRouter extends ServiceRouter {
             ]
         }
 
-        const listings = await Listing.find(query).populate("Owner").sort({ createdAt: -1 }).limit(limit); // .skip(skip); scaffold for pagination, not implemented yet
+        const listings = await Listing.find(query).populate("Owner", "firstName lastName school program rating").sort({ createdAt: -1 }).limit(limit); // .skip(skip); scaffold for pagination, not implemented yet
 
         ctx.response.status = 200;
         ctx.response.body = listings.map(listing => listing.toJSON());
@@ -51,7 +50,7 @@ export class ListingRouter extends ServiceRouter {
         if (!isValidObjectId(listingId)) {
             return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid listing ID");
         }
-        const listing = await Listing.findById(listingId).populate("Owner");
+        const listing = await Listing.findById(listingId).populate("Owner", "firstName lastName school program rating");
         if (!listing) return ServiceError.COMMON.NOT_FOUND.send(ctx);
 
         ctx.response.status = 200;
@@ -83,7 +82,7 @@ export class ListingRouter extends ServiceRouter {
                 tags,
             });
             await newListing.save();
-            newListing.populate("Owner");
+            await newListing.populate("Owner", "firstName lastName school program rating");
             ctx.response.status = 201;
             ctx.response.body = { message: "Listing created successfully", listing: newListing.toJSON() };
         } catch (err) {
@@ -170,7 +169,7 @@ export class ListingRouter extends ServiceRouter {
             await listing.save();
             ctx.response.status = 200;
             // populate the Owner field before sending the response
-            await listing.populate("Owner");
+            await listing.populate("Owner", "firstName lastName school program rating");
             ctx.response.body = listing.toJSON();
         } catch (err) {
             return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to update listing");
