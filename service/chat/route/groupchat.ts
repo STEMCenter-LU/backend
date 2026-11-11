@@ -11,6 +11,7 @@ export class GroupChatRouter extends ServiceRouter {
         this.router.get("/:id", authMiddleware, this.getById);
     }
 
+    // TODO: createByListing, getMessages, deleteChat, addMember, deleteMember, setTitle
     private getById = async (ctx: RouterContext<"/:id">) => {
         const groupChatId = ctx.params.id;
         if (!isValidObjectId(groupChatId)) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid user ID");
