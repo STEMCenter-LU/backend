@@ -1,18 +1,18 @@
-import { Schema, model } from "mongoose";
+import { Schema, model, Types } from "mongoose";
 
 export interface IRating {
     rating: number;
     comment?: string;
-    Reviewer: Schema.Types.ObjectId;
-    Reviewee: Schema.Types.ObjectId;
+    Reviewer: Types.ObjectId;
+    Reviewee: Types.ObjectId;
 }
 
 const ratingSchema = new Schema<IRating>(
     {
         rating: { type: Number, required: true, min: 1, max: 5 },
         comment: { type: String, trim: true, maxlength: 500 },
-        Reviewer: { type: Schema.Types.ObjectId, ref: "User", required: true },
-        Reviewee: { type: Schema.Types.ObjectId, ref: "User", required: true },
+        Reviewer: { type: Types.ObjectId, ref: "User", required: true },
+        Reviewee: { type: Types.ObjectId, ref: "User", required: true },
     },
     {
         timestamps: true, // createdAt, updatedAt

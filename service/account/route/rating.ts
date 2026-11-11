@@ -6,7 +6,7 @@ import { Rating, IRating } from "@common/model/rating.ts";
 import { RouterContext } from "@oak/oak";
 import { isValidObjectId } from "mongoose";
 import { authMiddleware, roleMiddleware } from "@common/auth.ts";
-import { Types } from "mongoose";
+import { Types, HydratedDocument } from "mongoose";
 
 export class RatingRouter extends ServiceRouter {
     constructor() {
@@ -23,7 +23,7 @@ export class RatingRouter extends ServiceRouter {
     private createRating = async (ctx: RouterContext<"/">) => {
         const userId = ctx.state.user._id;
 
-        const targetUserId = await this.getBodyValue(ctx, "targetUserId");
+        const reviewee = await this.getBodyValue(ctx, "reviewee");
         
         const rating = await this.getBodyValue(ctx, "rating");
         const comment = await this.getBodyValue(ctx, "comment");
@@ -32,19 +32,18 @@ export class RatingRouter extends ServiceRouter {
             rating,
             comment,
             Reviewer: userId,
-            Reviewee: targetUserId
+            Reviewee: reviewee
         });
 
         // check if the user has already rated this listing
-        const existingRating = await Rating.findOne({ Reviewer: userId, Reviewee: targetUserId });
+        const existingRating = await Rating.findOne({ Reviewer: userId, Reviewee: reviewee });
         if (existingRating) {
             return ServiceError.COMMON.FORBIDDEN.send(ctx, "User has already rated this user");
         }
         // ensure the user exists
-        const targetUser = await User.findById(targetUserId);
+        const targetUser = await User.findById(reviewee);
         if (!targetUser) {
             return ServiceError.COMMON.NOT_FOUND.send(ctx, "Target user not found");
-            }
         }
 
         await newRating.save();
@@ -102,16 +101,16 @@ export class RatingRouter extends ServiceRouter {
     private getRatingsForUser = async (ctx: RouterContext<"/user/:id">) => {
         const userId = ctx.params.id;
         if (!isValidObjectId(userId)) {
-            return ServiceError.COMMON.BAD_REQUEST.send(ctx, "Invalid user ID");
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid user ID");
         }
-        const ratings = await Rating.find({ Reviewee: new Types.ObjectId(userId) }).populate("Reviewer", "firstName lastName");
+        const ratings = await Rating.find({ Reviewee: new Types.ObjectId(userId) }).populate("Reviewer", "firstName lastName").populate("Reviewee", "firstName lastName");;
         ctx.response.status = 200;
         ctx.response.body = ratings.map(r => r.toJSON());
     }
 
     private getAverageRatingForUser = async (ctx: RouterContext<"/user/:id/average">) => {
         const userId = ctx.params.id;
-        const ratings = await Rating.find({ Reviewee: new Types.ObjectId(userId) });
+        const ratings = await Rating.find<HydratedDocument<IRating>>({ Reviewee: new Types.ObjectId(userId) });
         // calculate average rating with a reduce function
         const average = ratings.reduce((accumulator, r) => accumulator + r.rating, 0) / ratings.length || 0;
         ctx.response.status = 200;

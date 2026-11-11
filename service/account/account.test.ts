@@ -3,11 +3,23 @@ import { testing } from "@oak/oak";
 import { Service } from "@common/service.ts";
 import { AuthRouter } from "@service/account/route/auth.ts";
 import { AccountRouter } from "@service/account/route/account.ts";
+import { RatingRouter } from "@service/account/route/rating.ts";
 import { createTestClient, objectToReadableStream } from "@common/test.ts";
 
 // Mock Account Service
-const { service, client } = await createTestClient("Account", new AuthRouter(), new AccountRouter());
-const token = await client.loginAs(Deno.env.get("DEFAULT_ADMIN_EMAIL")!, Deno.env.get("DEFAULT_ADMIN_PASSWORD")!);
+const { service, client } = await createTestClient("Account", new AuthRouter(), new AccountRouter(), new RatingRouter());
+const clientToken = await client.loginAs(Deno.env.get("DEFAULT_ADMIN_EMAIL")!, Deno.env.get("DEFAULT_ADMIN_PASSWORD")!);
+
+const clientUserId = client.userId;
+
+const testUserEmail = `testuser@lakeheadu.ca`;
+const testUserEmail2 = `testuser2@lakeheadu.ca`;
+const testUserPassword = "TestPassword123!";
+const testUserFirstName = "Bob";
+const testUserLastName = "Smith";
+const testUserStartStudyYear = 2020;
+const testUserEndStudyYear = 2024;
+
 
 Deno.test("Account Login", async () => {
     const { status, body } = await client.post("/api/v1/account/auth/login", {
@@ -20,12 +32,12 @@ Deno.test("Account Login", async () => {
 });
 
 Deno.test("Account Registration and Deletion", async () => {
-    const email = `testuser@lakeheadu.ca`;
-    const password = "TestPassword123!";
-    const firstName = "Bob";
-    const lastName = "Smith";
-    const startStudyYear = 2020;
-    const endStudyYear = 2024;
+    const email = testUserEmail;
+    const password = testUserPassword;
+    const firstName = testUserFirstName;
+    const lastName = testUserLastName;
+    const startStudyYear = testUserStartStudyYear;
+    const endStudyYear = testUserEndStudyYear;
 
     const { status, body } = await client.post("/api/v1/account/auth/register", {
         email, password, firstName, lastName, startStudyYear, endStudyYear
@@ -37,24 +49,122 @@ Deno.test("Account Registration and Deletion", async () => {
     assertExists(id);
     assertExists(token);
 
-    await client.delete("/api/v1/account/" + id, body.token);
+    await client.delete("/api/v1/account/" + id, token);
 });
 
 Deno.test("Get Current User", async () => {
-    const { status, body } = await client.get("/api/v1/account", token);
+    const { status, body } = await client.get("/api/v1/account", clientToken);
     assertEquals(status, 200);
     assertEquals(body.email, Deno.env.get("DEFAULT_ADMIN_EMAIL"));
 });
 
 
 Deno.test("Get User By ID", async () => {
-    const me = await client.get("/api/v1/account", token);
+    const me = await client.get("/api/v1/account", clientToken);
     assertEquals(me.status, 200);
     assertExists(me.body._id);
     const userId = me.body._id;
 
-    const { status, body } = await client.get(`/api/v1/account/${userId}`, token);
+    const { status, body } = await client.get(`/api/v1/account/${userId}`, clientToken);
     assertEquals(status, 200);
     assertEquals(body._id, userId);
     assertEquals(body.email, Deno.env.get("DEFAULT_ADMIN_EMAIL"));
+});
+
+// rating tests
+// create a second user to rate
+const { status: regStatus, body: testUser } = await client.post("/api/v1/account/auth/register", {
+    email: testUserEmail2,
+    password: testUserPassword,
+    firstName: testUserFirstName,
+    lastName: testUserLastName,
+    startStudyYear: testUserStartStudyYear,
+    endStudyYear: testUserEndStudyYear
+});
+
+assertEquals(regStatus, 201);
+
+// Create a rating for the listing
+const ratingData = {
+    rating: 5,
+    comment: "Excellent listing!",
+    reviewee: testUser.id
+};
+
+Deno.test("Create Rating", async () => {
+    const { status, body } = await client.post("/api/v1/rating", ratingData, clientToken);
+    assertEquals(status, 201);
+    assertEquals(body.rating, ratingData.rating);
+    assertEquals(body.comment, ratingData.comment);
+    assertEquals(body.Reviewee, ratingData.reviewee);
+});
+
+Deno.test("Get Ratings for User", async () => {
+    const { status, body } = await client.get(`/api/v1/rating/user/${testUser.id}`, clientToken);
+    assertEquals(status, 200);
+    assertExists(body);
+    // ensure that there is at least 1 rating for the user
+    assertEquals(body.length >= 1, true);
+    assertEquals(body[0].Reviewee._id, testUser.id);
+    assertEquals(body[0].Reviewer._id, clientUserId);
+    assertEquals(body[0].rating, ratingData.rating);
+    assertEquals(body[0].comment, ratingData.comment);
+});
+
+// get rating by id test
+Deno.test("Get Rating By ID", async () => {
+    const ratingsResponse = await client.get(`/api/v1/rating/user/${testUser.id}`, clientToken);
+    assertEquals(ratingsResponse.status, 200);
+    const ratingId = ratingsResponse.body[0]._id;
+
+    const { status, body } = await client.get(`/api/v1/rating/${ratingId}`);
+    assertEquals(status, 200);
+    assertExists(body);
+    assertEquals(body._id, ratingId);
+    assertEquals(body.Reviewee._id, ratingData.reviewee);
+    assertEquals(body.Reviewer._id, clientUserId);
+    assertEquals(body.rating, ratingData.rating);
+    assertEquals(body.comment, ratingData.comment);
+});
+
+Deno.test("Get Average Rating for User", async () => {
+    const { status, body } = await client.get(`/api/v1/rating/user/${testUser.id}/average`, clientToken);
+    assertEquals(status, 200);
+    assertExists(body);
+    assertEquals(body.average, ratingData.rating);
+});
+
+// update rating test
+Deno.test("Update Rating", async () => {
+    // First, get the rating ID
+    const ratingsResponse = await client.get(`/api/v1/rating/user/${testUser.id}`, clientToken);
+    assertEquals(ratingsResponse.status, 200);
+    const ratingId = ratingsResponse.body[0]._id;
+    const updatedRatingData = {
+        rating: 4,
+        comment: "Updated comment."
+    };
+    const { status, body } = await client.put(`/api/v1/rating/${ratingId}`, updatedRatingData, clientToken);
+    assertEquals(status, 200);
+    assertEquals(body.rating, updatedRatingData.rating);
+    assertEquals(body.comment, updatedRatingData.comment);
+});
+
+
+Deno.test("Delete Rating", async () => {
+    // First, get the rating ID
+    const ratingsResponse = await client.get(`/api/v1/rating/user/${testUser.id}`, clientToken);
+    assertEquals(ratingsResponse.status, 200);
+    const ratingId = ratingsResponse.body[0]._id;
+    const { status } = await client.delete(`/api/v1/rating/${ratingId}`, clientToken);
+    assertEquals(status, 200);
+});
+
+// delete the test user
+Deno.test("Delete Test User", async () => {
+    const { status, body } = await client.get(`/api/v1/account/${testUser.id}`, clientToken);
+    assertEquals(status, 200);
+    const userId = body._id;
+    const { status: deleteStatus } = await client.delete(`/api/v1/account/${userId}`, clientToken);
+    assertEquals(deleteStatus, 200);
 });
