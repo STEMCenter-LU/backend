@@ -7,6 +7,10 @@ import { isValidObjectId } from "mongoose";
 import { authMiddleware } from "@common/auth.ts";
 
 export class ListingRouter extends ServiceRouter {
+    private static readonly MAX_LISTINGS_PER_PAGE = 100;
+    private static readonly DEFAULT_LISTINGS_PER_PAGE = 10;
+    private static readonly MIN_LISTINGS_PER_PAGE = 1;
+
     constructor() {
         super("/api/v1/listing");
 
@@ -16,10 +20,40 @@ export class ListingRouter extends ServiceRouter {
         this.router.post("/", authMiddleware, this.createListing);
         this.router.put("/:id", authMiddleware, this.updateListingById);
     }
+    private escapeRegex = (value: string) =>
+            value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     private getAllListings = async (ctx: RouterContext<"/">) => {
         // get all listings from the database, will need to refactor this to support pagination and filtering in the future
-        const listings = await Listing.find().populate("Owner");
+        const params = ctx.request.url.searchParams;
+        let limit: number;
+        try {
+            limit = parseInt(params.get("limit") || ListingRouter.DEFAULT_LISTINGS_PER_PAGE.toString()); 
+            // limit the number of listings returned
+            if (limit < ListingRouter.MIN_LISTINGS_PER_PAGE) {
+                limit = ListingRouter.MIN_LISTINGS_PER_PAGE;
+            }
+            else if (limit > ListingRouter.MAX_LISTINGS_PER_PAGE) {
+                limit = ListingRouter.MAX_LISTINGS_PER_PAGE;
+            }
+        } catch (error) {
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid limit parameter");
+        }
+        // const page = parseInt(params.get("page") || "1"); scaffold for pagination, not implemented yet
+        // const skip = (page - 1) * limit; scaffold for pagination, not implemented yet
+        const search = this.escapeRegex(params.get("q") || ""); // escape the search term
+
+        const query: Record<string, any> = {};
+        if (search) {
+            query.$or = [  // match title desctiption or tags with search term, case insensitive
+                { title: { $regex: search, $options: "i" } },
+                { descriptionText: { $regex: search, $options: "i" } },
+                { tags: { $regex: search, $options: "i" } }
+            ]
+        }
+
+        const listings = await Listing.find(query).populate("Owner", "firstName lastName school program rating").sort({ createdAt: -1 }).limit(limit); // .skip(skip); scaffold for pagination, not implemented yet
+
         ctx.response.status = 200;
         ctx.response.body = listings.map(listing => listing.toJSON());
     }
@@ -30,7 +64,7 @@ export class ListingRouter extends ServiceRouter {
         if (!isValidObjectId(listingId)) {
             return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid listing ID");
         }
-        const listing = await Listing.findById(listingId).populate("Owner");
+        const listing = await Listing.findById(listingId).populate("Owner", "firstName lastName school program rating");
         if (!listing) return ServiceError.COMMON.NOT_FOUND.send(ctx);
 
         ctx.response.status = 200;
@@ -62,7 +96,7 @@ export class ListingRouter extends ServiceRouter {
                 tags,
             });
             await newListing.save();
-            newListing.populate("Owner");
+            await newListing.populate("Owner", "firstName lastName school program rating");
             ctx.response.status = 201;
             ctx.response.body = { message: "Listing created successfully", listing: newListing.toJSON() };
         } catch (err) {
@@ -149,7 +183,7 @@ export class ListingRouter extends ServiceRouter {
             await listing.save();
             ctx.response.status = 200;
             // populate the Owner field before sending the response
-            await listing.populate("Owner");
+            await listing.populate("Owner", "firstName lastName school program rating");
             ctx.response.body = listing.toJSON();
         } catch (err) {
             return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to update listing");
