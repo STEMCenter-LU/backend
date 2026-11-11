@@ -16,7 +16,9 @@ export class ListingRouter extends ServiceRouter {
         this.router.post("/", authMiddleware, this.createListing);
         this.router.put("/:id", authMiddleware, this.updateListingById);
     
-        
+        const MAX_LISTINGS_PER_PAGE = 100;
+        const DEFAULT_LISTINGS_PER_PAGE = 10;
+        const MIN_LISTINGS_PER_PAGE = 1;
     }
     private escapeRegex = (value: string) =>
             value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -24,7 +26,18 @@ export class ListingRouter extends ServiceRouter {
     private getAllListings = async (ctx: RouterContext<"/">) => {
         // get all listings from the database, will need to refactor this to support pagination and filtering in the future
         const params = ctx.request.url.searchParams;
-        const limit = parseInt(params.get("limit") || "10");
+        try {
+            const limit = parseInt(params.get("limit") || this.DEFAULT_LISTINGS_PER_PAGE.toString()); 
+            // limit the number of listings returned
+            if (limit < this.MIN_LISTINGS_PER_PAGE) {
+                limit = this.MIN_LISTINGS_PER_PAGE;
+            }
+            else if (limit > this.MAX_LISTINGS_PER_PAGE) {
+                limit = this.MAX_LISTINGS_PER_PAGE;
+            }
+        } catch (error) {
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid limit parameter");
+        }
         // const page = parseInt(params.get("page") || "1"); scaffold for pagination, not implemented yet
         // const skip = (page - 1) * limit; scaffold for pagination, not implemented yet
         const search = this.escapeRegex(params.get("q") || ""); // escape the search term
