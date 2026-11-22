@@ -1,4 +1,4 @@
-import { Schema, model } from "mongoose";
+import { Schema, Types, model } from "mongoose";
 import { Message, IMessage } from "@common/model/message.ts"
 import { IUser, PUBLIC_USER_FIELDS } from "@common/model/user.ts";
 
@@ -12,9 +12,9 @@ export interface IGroupChatFull extends IGroupChat {
 
 export interface IGroupChat {
     title: string;
-    creator: Schema.Types.ObjectId;
-    members: Schema.Types.ObjectId[];
-    listing: Schema.Types.ObjectId;
+    creator: Types.ObjectId;
+    members: Types.ObjectId[];
+    listing: Types.ObjectId;
     createdAt: Date;
     updatedAt: Date;
 
@@ -36,13 +36,13 @@ const groupChatSchema = new Schema<IGroupChat>(
     },
 );
 
-groupChatSchema.methods.toPreviewJSON = async function(allMessages: boolean = false) {
+groupChatSchema.methods.toPreviewJSON = async function() {
     const ret = this.toObject() as any;
     ret.lastMessage = await this.getLastMessage();
     return ret;
 };
 
-groupChatSchema.methods.toChatJSON = async function(allMessages: boolean = false) {
+groupChatSchema.methods.toChatJSON = async function() {
     const ret = this.toObject() as any;
     ret.messages = await this.getMessages();
     return ret;
@@ -61,5 +61,8 @@ groupChatSchema.methods.getMessages = async function() {
         .populate("author", PUBLIC_USER_FIELDS)
         .lean();
 };
+
+groupChatSchema.index({ members: 1, updatedAt: -1, _id: -1 });
+groupChatSchema.index({ creator: 1, listing: 1 }, { unique: true });
 
 export const GroupChat = model<IGroupChat>("GroupChat", groupChatSchema)

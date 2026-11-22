@@ -1,13 +1,15 @@
-import { Schema, model } from "mongoose";
+import { Schema, model, Types } from "mongoose";
 import { IUser, PUBLIC_USER_FIELDS } from "@common/model/user.ts";
 
 export interface IMessage {
     type: 'text' | 'media' | 'system';
-    chatId: Schema.Types.ObjectId;
-    author?: Schema.Types.ObjectId;
+    chatId: Types.ObjectId;
+    author?: Types.ObjectId | IUser;
     content: string;
     createdAt: Date;
     updatedAt: Date;
+
+    populateMessage(): Promise<IMessage>;
 }
 
 /**
@@ -42,6 +44,6 @@ messageSchema.methods.populateMessage = async function () {
     return this;
 };
 
-// TODO indexes
+messageSchema.index({ chatId: 1, createdAt: -1 });
 
 export const Message = model<IMessage>("Message", messageSchema)
