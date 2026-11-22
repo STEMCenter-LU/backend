@@ -54,6 +54,25 @@ export const authMiddleware: Middleware = async (ctx, next) => {
     await next();
 }
 
+// ONLY USE THIS FOR WEBSOCKETS this allows token to be in the request args so ws://127.0.0.1/ws?token=TOKEN
+export const authWebsocketMiddleware: Middleware = async (ctx, next) => {
+    if (!ctx.isUpgradable) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
+
+    const token = ctx.request.url.searchParams.get("token");
+    if (!token) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
+
+    const payload = verifyJWT(token);
+    if (!payload) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
+
+    const { id } = payload as AuthPayload;
+
+    const user = await User.findById(id); // probably dont need school here
+    if (!user) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
+
+    ctx.state.user = user;
+    await next();
+};
+
 export const roleMiddleware = (requiredRoles: UserRole[]): Middleware => {
     return async (ctx, next) => {
         const user: IUser = ctx.state.user;
