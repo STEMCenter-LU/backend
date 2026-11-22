@@ -4,10 +4,11 @@ import { Service } from "@common/service.ts";
 import { AuthRouter } from "@service/account/route/auth.ts";
 import { AccountRouter } from "@service/account/route/account.ts";
 import { ListingRouter } from "@service/listing/route/listing.ts";
+import { RatingRouter } from "@service/account/route/rating.ts";
 import { createTestClient, objectToReadableStream } from "@common/test.ts";
 
 // Mock Account Service
-const { service: accountService, client: accountClient } = await createTestClient("Account", new AuthRouter(), new AccountRouter());
+const { service: accountService, client: accountClient } = await createTestClient("Account", new AuthRouter(), new AccountRouter(), new RatingRouter());
 const { service: listingService, client: listingClient } = await createTestClient("Listing", new ListingRouter());
 
 const token = await accountClient.loginAs(Deno.env.get("DEFAULT_ADMIN_EMAIL")!, Deno.env.get("DEFAULT_ADMIN_PASSWORD")!);
