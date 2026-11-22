@@ -5,11 +5,13 @@ import { School } from "@common/model/school.ts";
 import bcrypt from "bcryptjs";
 import { AccountRouter } from "@service/account/route/account.ts";
 import { AuthRouter } from "@service/account/route/auth.ts";
+import { RatingRouter } from "@service/account/route/rating.ts";
 
 const service = new Service("Account", Deno.env.get("MONGO_CONNECTION"));
 
 service.register(new AuthRouter());
 service.register(new AccountRouter());
+service.register(new RatingRouter());
 
 // Default User
 mongoose.connection.on("connected", async () => {

@@ -26,6 +26,8 @@ export async function createTestClient(name: string, ...routers: ServiceRouter[]
 }
 
 export class TestClient {
+    public token: string = "";
+    public userId: string = "";
     constructor(private service: Service) {}
 
     async request<T = any>( method: string, path: string, opts: { body?: any; token?: string } = {}) {
@@ -51,7 +53,9 @@ export class TestClient {
 
     // helper for tests to get a token lol
     async loginAs(email: string, password: string) {
-        const { body } = await this.post<{ token: string }>("/api/v1/account/auth/login", { email, password });
+        const { body } = await this.post<{ token: string; id: string }>("/api/v1/account/auth/login", { email, password });
+        this.token = body.token;
+        this.userId = body.id;
         return body.token;
     }
 }
