@@ -1,4 +1,5 @@
 import { Schema, model } from "mongoose";
+import { IUser } from "./user.ts";
 
 export interface IListing {
     title: string;
@@ -6,7 +7,7 @@ export interface IListing {
     imageUrl?: string;
     price: number;
     quantity?: number;
-    Owner: Schema.Types.ObjectId;
+    Owner: Schema.Types.ObjectId | IUser;
     tags?: string[];
 }
 

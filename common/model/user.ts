@@ -1,5 +1,8 @@
 import { Schema, Types, model } from "mongoose";
 
+// TODO use this across whole app this is like a "Public identity" that should be viewable by anyone for populate
+export const PUBLIC_USER_FIELDS = "firstName lastName avatarUrl rating bio school";
+
 export const USER_ROLES = ["student", "moderator", "admin"] as const;
 export type UserRole = typeof USER_ROLES[number];
 

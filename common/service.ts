@@ -33,6 +33,10 @@ export class Service {
         this.app.use(async (ctx, next) => {
             ctx.state.service = this.name;
 
+            if (Deno.env.get("LOG_REQUESTS") === "true") {
+                console.log(`${ctx.request.method} ${ctx.request.url.pathname}`);
+            }
+
             // Error handling
             try {
                 await next()
