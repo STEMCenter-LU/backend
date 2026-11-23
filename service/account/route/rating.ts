@@ -38,12 +38,12 @@ export class RatingRouter extends ServiceRouter {
         // check if the user has already rated this listing
         const existingRating = await Rating.findOne({ Reviewer: userId, Reviewee: reviewee });
         if (existingRating) {
-            return ServiceError.COMMON.FORBIDDEN.send(ctx, "User has already rated this user");
+            return ServiceError.COMMON.FORBIDDEN.send(ctx);
         }
         // ensure the user exists
         const targetUser = await User.findById(reviewee);
         if (!targetUser) {
-            return ServiceError.COMMON.NOT_FOUND.send(ctx, "Target user not found");
+            return ServiceError.COMMON.NOT_FOUND.send(ctx);
         }
 
         await newRating.save();
@@ -57,7 +57,7 @@ export class RatingRouter extends ServiceRouter {
 
         const rating = await Rating.findById(ratingId);
         if (!rating) {
-            return ServiceError.COMMON.NOT_FOUND.send(ctx, "Rating not found");
+            return ServiceError.COMMON.NOT_FOUND.send(ctx);
         }
         
         const ratingValue = await this.getBodyValue(ctx, "rating");
@@ -80,7 +80,7 @@ export class RatingRouter extends ServiceRouter {
         const ratingId = ctx.params.id;
         const rating = await Rating.findById(ratingId);
         if (!rating) {
-            return ServiceError.COMMON.NOT_FOUND.send(ctx, "Rating not found");
+            return ServiceError.COMMON.NOT_FOUND.send(ctx);
         }
         await rating.deleteOne();
 
@@ -92,7 +92,7 @@ export class RatingRouter extends ServiceRouter {
         const ratingId = ctx.params.id;
         const rating = await Rating.findById(ratingId).populate("Reviewer", "firstName lastName").populate("Reviewee", "firstName lastName");
         if (!rating) {
-            return ServiceError.COMMON.NOT_FOUND.send(ctx, "Rating not found");
+            return ServiceError.COMMON.NOT_FOUND.send(ctx);
         }
         ctx.response.status = 200;
         ctx.response.body = rating.toJSON();
