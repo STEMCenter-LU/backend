@@ -213,6 +213,43 @@ Deno.test("Get Messages Without Auth", async () => {
 });
 
 
+/// /// Unread testing /// ///
+
+Deno.test("Unread Counts Messages From The Other Member", async () => {
+    const { status, body } = await chatClient.get("/api/v1/groupchat/unread", ownerToken);
+    assertEquals(status, 200);
+    const chat = body.chats.find((c: any) => c._id === chatId);
+    assertEquals(chat.unreadCount, 2); // the two messages the buyer sent above
+});
+
+Deno.test("Unread Skips Your Own Messages", async () => {
+    const { body } = await chatClient.get("/api/v1/groupchat/unread", userToken);
+    assertEquals(body.chats.find((c: any) => c._id === chatId), undefined);
+});
+
+Deno.test("List Chats Includes Unread Count", async () => {
+    const { body } = await chatClient.get("/api/v1/groupchat/list", ownerToken);
+    assertEquals(body.chats.find((c: any) => c._id === chatId).unreadCount, 2);
+});
+
+Deno.test("Mark Chat Read", async () => {
+    const { status } = await chatClient.post(`/api/v1/groupchat/${chatId}/read`, {}, ownerToken);
+    assertEquals(status, 200);
+
+    const { body } = await chatClient.get("/api/v1/groupchat/unread", ownerToken);
+    assertEquals(body.chats.find((c: any) => c._id === chatId), undefined);
+});
+
+Deno.test("Mark Chat Read As Non-Member", async () => {
+    const { status } = await chatClient.post(`/api/v1/groupchat/${chatId}/read`, {}, outsiderToken);
+    assertEquals(status, 404);
+});
+
+Deno.test("Unread Without Auth", async () => {
+    const { status } = await chatClient.get("/api/v1/groupchat/unread");
+    assertEquals(status, 401);
+});
+
 Deno.test("Delete Test User", async () => {
     const { status, body } = await accountClient.get(`/api/v1/account/${testUser.id}`, ownerToken);
     assertEquals(status, 200);
