@@ -1,6 +1,6 @@
 import { ServiceRouter } from "@common/service.ts";
 import { ServiceError } from "@common/error.ts";
-import { IUser } from "@common/model/user.ts";
+import { User, IUser } from "@common/model/user.ts";
 import { Listing } from "@common/model/listing.ts";
 import { RouterContext } from "@oak/oak";
 import { isValidObjectId } from "mongoose";
@@ -41,16 +41,45 @@ export class ListingRouter extends ServiceRouter {
         }
         // const page = parseInt(params.get("page") || "1"); scaffold for pagination, not implemented yet
         // const skip = (page - 1) * limit; scaffold for pagination, not implemented yet
-        const search = this.escapeRegex(params.get("q") || ""); // escape the search term
+        const filters: Record<string, any>[] = [];
 
-        const query: Record<string, any> = {};
+        const search = this.escapeRegex(params.get("q") || ""); // escape the search term
         if (search) {
-            query.$or = [  // match title desctiption or tags with search term, case insensitive
+            filters.push({$or: [  // match title desctiption or tags with search term, case insensitive
                 { title: { $regex: search, $options: "i" } },
                 { descriptionText: { $regex: search, $options: "i" } },
                 { tags: { $regex: search, $options: "i" } }
-            ]
+            ]})
         }
+
+        // since school / program is a field of the owner of a listing, we get a list of matching owners to check against the listing owners
+        const school = this.escapeRegex(params.get("school") || "");
+        const program = this.escapeRegex(params.get("program") || "");
+
+        if (school || program)
+        {
+            const OwnerQueries: Record<string, any> = {};
+
+            if (school) {
+                if (!isValidObjectId(school)) {
+                    return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid school id");
+                }
+                OwnerQueries.school = school;
+            }
+            if (program) {
+                if (!isValidObjectId(program)) {
+                    return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid program id");
+                }
+                OwnerQueries.program = program;
+            }
+            
+            const ValidOwnerIds = await User.find(OwnerQueries).distinct("_id");
+            filters.push({ Owner: { $in: ValidOwnerIds } });
+        }
+
+        
+
+        const query = filters.length ? { $and: filters } : {};
 
         const listings = await Listing.find(query).populate("Owner", "firstName lastName school program rating").sort({ createdAt: -1 }).limit(limit); // .skip(skip); scaffold for pagination, not implemented yet
 
