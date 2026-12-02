@@ -80,6 +80,7 @@ export class GroupChatRouter extends ServiceRouter {
         super("/api/v1/groupchat");
 
         this.router.get("/list", authMiddleware, this.userList);
+        this.router.get("/unread", authMiddleware, this.unread);
         this.router.post("/create", authMiddleware, this.createByListing);
 
         this.router.get("/listing/:id", authMiddleware, this.getByListing);
@@ -87,6 +88,7 @@ export class GroupChatRouter extends ServiceRouter {
         this.router.get("/:id", authMiddleware, this.getById);
         this.router.get("/:id/messages", authMiddleware, this.getMessages);
         this.router.post("/:id/send", authMiddleware, this.sendMessage);
+        this.router.post("/:id/read", authMiddleware, this.markRead);
         this.router.get("/:id/ws", authWebsocketMiddleware, this.connect);
     };
 
@@ -224,12 +226,50 @@ export class GroupChatRouter extends ServiceRouter {
 
         ctx.response.status = 200;
         ctx.response.body = { // for frontend pagination
-            chats: await Promise.all(chats.map((c) => c.toPreviewJSON())),
+            chats: await Promise.all(chats.map((c) => c.toPreviewJSON(user._id!))),
             page,
             total,
             totalPages: Math.ceil(total / PER_LIST_PAGE),
             hasMore: page * PER_LIST_PAGE < total,
         };
+    };
+
+    // the navbar polls this to show a badge, so it only returns chats that have something new
+    private unread = async (ctx: RouterContext<"/unread">) => {
+        const user: IUser = ctx.state.user;
+        const chats = await GroupChat.find({ members: user._id! });
+
+        const counts = await Promise.all(chats.map(async (c) => ({
+            _id: c._id,
+            title: c.title,
+            unreadCount: await c.getUnreadCount(user._id!),
+        })));
+        const unreadChats = counts.filter((c) => c.unreadCount > 0);
+
+        ctx.response.status = 200;
+        ctx.response.body = {
+            total: unreadChats.reduce((sum, c) => sum + c.unreadCount, 0),
+            chats: unreadChats,
+        };
+    };
+
+    private markRead = async (ctx: RouterContext<"/:id/read">) => {
+        const groupChatId = ctx.params.id;
+        if (!isValidObjectId(groupChatId)) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Invalid ID");
+
+        const user: IUser = ctx.state.user;
+        const chat = await this.getChat(ctx, groupChatId);
+        if (!chat) return ServiceError.COMMON.NOT_FOUND.send(ctx);
+
+        // timestamps off so reading a chat doesn't bump it to the top of everyone's list
+        await GroupChat.updateOne(
+            { _id: chat._id },
+            { $set: { [`lastRead.${user._id}`]: new Date() } },
+            { timestamps: false },
+        );
+
+        ctx.response.status = 200;
+        ctx.response.body = { ok: true };
     };
 
     // only for listening for new messages, maybe also when someones typing

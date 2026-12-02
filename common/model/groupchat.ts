@@ -15,13 +15,15 @@ export interface IGroupChat {
     creator: Types.ObjectId;
     members: Types.ObjectId[];
     listing: Types.ObjectId;
+    lastRead: Map<string, Date>; // user id => when they last opened the chat
     createdAt: Date;
     updatedAt: Date;
 
-    toPreviewJSON(): Promise<IGroupChatPreview>
+    toPreviewJSON(userId?: string | Types.ObjectId): Promise<IGroupChatPreview>
     toChatJSON(): Promise<IGroupChatFull>;
     getLastMessage(): Promise<IMessage | null>;
     getMessages(): Promise<IMessage[]>;
+    getUnreadCount(userId: string | Types.ObjectId): Promise<number>;
 }
 
 const groupChatSchema = new Schema<IGroupChat>(
@@ -29,16 +31,20 @@ const groupChatSchema = new Schema<IGroupChat>(
         title: { type: String, required: true, trim: true, maxlength: 100 },
         creator: { type: Schema.Types.ObjectId, ref: "User", required: true },  
         members: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], required: true },
-        listing: { type: Schema.Types.ObjectId, ref: "Listing", required: true }
+        listing: { type: Schema.Types.ObjectId, ref: "Listing", required: true },
+        lastRead: { type: Map, of: Date, default: {} }
     },
     {
         timestamps: true, // createdAt, updatedAt
     },
 );
 
-groupChatSchema.methods.toPreviewJSON = async function() {
+// pass a user id to also get how many messages they haven't read
+groupChatSchema.methods.toPreviewJSON = async function(userId?: string | Types.ObjectId) {
     const ret = this.toObject() as any;
+    delete ret.lastRead; // other members don't need to know when you last looked
     ret.lastMessage = await this.getLastMessage();
+    if (userId) ret.unreadCount = await this.getUnreadCount(userId);
     return ret;
 };
 
@@ -60,6 +66,17 @@ groupChatSchema.methods.getMessages = async function() {
         .sort({ createdAt: 1 })
         .populate("author", PUBLIC_USER_FIELDS)
         .lean();
+};
+
+// messages from other people since the user last opened the chat (system messages don't count)
+groupChatSchema.methods.getUnreadCount = async function(userId: string | Types.ObjectId) {
+    const lastRead = this.lastRead?.get(userId.toString()) ?? new Date(0);
+    return await Message.countDocuments({
+        chatId: this._id,
+        createdAt: { $gt: lastRead },
+        author: { $ne: userId },
+        type: { $ne: "system" },
+    });
 };
 
 groupChatSchema.index({ members: 1, updatedAt: -1, _id: -1 });
