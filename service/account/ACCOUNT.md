@@ -3,6 +3,8 @@ GET /api/v1/account -- gets logged in user
 GET /api/v1/account/:id -- gets user by id (ADMIN)
 POST /api/v1/account -- user settings
 DELETE /api/v1/account/:id -- delete user account (ADMIN)
+GET /api/v1/account/all -- gets every user, newest first (ADMIN)
+PATCH /api/v1/account/:id/role -- sets a user's role, body: { role: "student" | "moderator" | "admin" }. admins can't change their own (ADMIN)
 
 POST /api/v1/account/auth/register
 body: {
