@@ -193,12 +193,17 @@ Deno.test("Google Login Rejects Wrong Domain", async () => {
     const wrong = { ...goodClaims, email: "someone@gmail.com", hd: undefined };
     const { status, body } = await client.post("/api/v1/account/auth/google", { idToken: googleToken(wrong) });
     assertEquals(status, 403);
-    assertEquals(body.error, "Only lakeheadu.ca Google accounts can sign in.");
+    assertEquals(body.error, "Only Google accounts from a registered school can sign in.");
 
     // hd says lakehead but the email is not
     const forged = { ...goodClaims, email: "someone@gmail.com" };
     const res = await client.post("/api/v1/account/auth/google", { idToken: googleToken(forged) });
     assertEquals(res.status, 403);
+
+    // school email but not managed by the school's google workspace (no hd)
+    const unmanaged = { ...goodClaims, hd: undefined };
+    const res2 = await client.post("/api/v1/account/auth/google", { idToken: googleToken(unmanaged) });
+    assertEquals(res2.status, 403);
 });
 
 Deno.test("Google Login Rejects Unverified Email", async () => {

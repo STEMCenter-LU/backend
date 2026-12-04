@@ -81,7 +81,7 @@ export class AuthRouter extends ServiceRouter {
         };
     }
 
-    // sign in / sign up with a google id token, only the allowed domain (lakeheadu.ca) gets in
+    // sign in / sign up with a google id token, only domains of a registered school get in (same rule as register)
     private googleLogin = async (ctx: RouterContext<"/google">) => {
         const idToken: string = await this.getBodyValue(ctx, "idToken");
         if (!idToken) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing idToken");
@@ -93,13 +93,13 @@ export class AuthRouter extends ServiceRouter {
             return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
         }
 
-        const allowedDomain = (Deno.env.get("GOOGLE_ALLOWED_DOMAIN") || "lakeheadu.ca").toLowerCase();
         const email = (claims.email || "").toLowerCase();
         const domain = email.split("@")[1];
 
         if (claims.email_verified !== true) return ServiceError.ACCOUNT.EMAIL_NOT_VERIFIED.send(ctx);
-        // hd is google's workspace domain, the email check covers a missing/forged hd
-        if (claims.hd !== allowedDomain || domain !== allowedDomain) return ServiceError.ACCOUNT.DOMAIN_NOT_ALLOWED.send(ctx, allowedDomain);
+        // hd is only set for accounts the school's google workspace manages, so a personal gmail can't pass as a school email
+        const school = await School.findOne({ emailDomains: domain });
+        if (!school || claims.hd !== domain) return ServiceError.ACCOUNT.DOMAIN_NOT_ALLOWED.send(ctx);
 
         // an existing account (even a password one) is linked by email
         let user = await User.findOne({ email });
@@ -117,7 +117,6 @@ export class AuthRouter extends ServiceRouter {
             await user.save();
         } else {
             const [first, ...rest] = (claims.name || "").split(" ");
-            const school = await School.findOne({ emailDomains: domain });
 
             try {
                 user = await User.create({
@@ -127,7 +126,7 @@ export class AuthRouter extends ServiceRouter {
                     lastName: claims.family_name || rest.join(" ") || "-",
                     roles: ["student"],
                     emailVerified: true,
-                    school: school?._id.toString(),
+                    school: school._id.toString(),
                     lastLoginAt: new Date(),
                 });
                 created = true;
