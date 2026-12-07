@@ -11,7 +11,8 @@ export interface IUser {
     email: string;
     emailVerified: boolean;
     emailToken?: string;
-    passwordHash: string;
+    passwordHash?: string; // missing for google-only accounts
+    googleId?: string;
     firstName: string;
     lastName: string;
     lastLoginAt?: Date;
@@ -51,7 +52,8 @@ const userSchema = new Schema<IUser>(
         },
         emailToken: { type: String },
         emailVerified: { type: Boolean, default: false },
-        passwordHash: { type: String, required: true, select: false }, // REMINDER!!!!! NEVER RETURN THIS DOCUMENT RAW (sure its a hash but not a good look)
+        googleId: { type: String, unique: true, sparse: true }, // google "sub", sparse so password users can skip it
+        passwordHash: { type: String, required: function (this: IUser) { return !this.googleId; }, select: false }, // REMINDER!!!!! NEVER RETURN THIS DOCUMENT RAW (sure its a hash but not a good look)
         firstName: { type: String, required: true, trim: true, maxlength: 50 },
         lastName: { type: String, required: true, trim: true, maxlength: 50 },
         lastLoginAt: { type: Date },
