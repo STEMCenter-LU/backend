@@ -11,3 +11,5 @@ coverage/
 *.lcov
 
 .env*
+.vscode/settings.json
+uploads/*

@@ -1,4 +1,4 @@
-import { Application, Context, Router } from "@oak/oak";
+import { Application, Context, Router, send } from "@oak/oak";
 import mongoose from 'mongoose';
 import { ServiceError } from "@common/error.ts";
 import { Program } from "@common/model/program.ts";
@@ -47,6 +47,16 @@ export class Service {
                 ctx.response.body = { error: "Internal Server Error" };
             }
         })
+
+        this.app.use(async (ctx, next) => {
+            if (ctx.request.url.pathname.startsWith("/uploads/")) {
+                await send(ctx, ctx.request.url.pathname.replace("/uploads/", ""), {
+                    root: "./uploads",
+                });
+            } else {
+                await next();
+            }
+        });
     }
 
     // takes multiple as args register(x, x, x, x)
