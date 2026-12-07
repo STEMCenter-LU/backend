@@ -171,6 +171,48 @@ Deno.test("Delete Test User", async () => {
     assertEquals(deleteStatus, 200);
 });
 
+// role management
+Deno.test("Change Roles", async () => {
+    const roleUserEmail = "roleuser@lakeheadu.ca";
+    const { body: roleUser } = await client.post("/api/v1/account/auth/register", {
+        email: roleUserEmail,
+        password: testUserPassword,
+        firstName: testUserFirstName,
+        lastName: testUserLastName,
+        startStudyYear: testUserStartStudyYear,
+        endStudyYear: testUserEndStudyYear
+    });
+    assertExists(roleUser.id);
+
+    try {
+        // a student can't list users or change roles
+        const studentList = await client.get("/api/v1/account/all", roleUser.token);
+        assertEquals(studentList.status, 403);
+        const studentPatch = await client.patch(`/api/v1/account/${roleUser.id}/role`, { role: "admin" }, roleUser.token);
+        assertEquals(studentPatch.status, 403);
+
+        // the admin sees everyone
+        const list = await client.get("/api/v1/account/all", clientToken);
+        assertEquals(list.status, 200);
+        assertEquals(list.body.some((u: { _id: string }) => u._id === roleUser.id), true);
+
+        // promote, then check it stuck
+        const promoted = await client.patch(`/api/v1/account/${roleUser.id}/role`, { role: "moderator" }, clientToken);
+        assertEquals(promoted.status, 200);
+        assertEquals(promoted.body.roles, ["moderator"]);
+        const fetched = await client.get(`/api/v1/account/${roleUser.id}`, clientToken);
+        assertEquals(fetched.body.roles, ["moderator"]);
+
+        // a role that doesn't exist
+        const bad = await client.patch(`/api/v1/account/${roleUser.id}/role`, { role: "owner" }, clientToken);
+        assertEquals(bad.status, 400);
+
+        // the admin can't change their own role
+        const self = await client.patch(`/api/v1/account/${clientUserId}/role`, { role: "student" }, clientToken);
+        assertEquals(self.status, 403);
+    } finally {
+        await client.delete(`/api/v1/account/${roleUser.id}`, clientToken);
+    }
 // google sign in, google.verify is stubbed so we don't need real google tokens
 const googleEmail = "googletest@lakeheadu.ca";
 const goodClaims = { sub: "google-test-sub", email: googleEmail, email_verified: true, hd: "lakeheadu.ca", given_name: "Gina", family_name: "Google" };
