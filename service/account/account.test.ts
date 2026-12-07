@@ -4,6 +4,8 @@ import { Service } from "@common/service.ts";
 import { AuthRouter } from "@service/account/route/auth.ts";
 import { AccountRouter } from "@service/account/route/account.ts";
 import { RatingRouter } from "@service/account/route/rating.ts";
+import { google } from "@common/google.ts";
+import { User } from "@common/model/user.ts";
 import { createTestClient, objectToReadableStream } from "@common/test.ts";
 
 // Mock Account Service
@@ -211,4 +213,80 @@ Deno.test("Change Roles", async () => {
     } finally {
         await client.delete(`/api/v1/account/${roleUser.id}`, clientToken);
     }
+// google sign in, google.verify is stubbed so we don't need real google tokens
+const googleEmail = "googletest@lakeheadu.ca";
+const goodClaims = { sub: "google-test-sub", email: googleEmail, email_verified: true, hd: "lakeheadu.ca", given_name: "Gina", family_name: "Google" };
+const realVerify = google.verify;
+// the fake "token" is just the claims as json, "bad" throws like a failed signature
+google.verify = (idToken: string) => idToken === "bad" ? Promise.reject(new Error("bad token")) : Promise.resolve(JSON.parse(idToken));
+const googleToken = (claims: object) => JSON.stringify(claims);
+
+Deno.test("Google Login Rejects Missing Token", async () => {
+    const { status } = await client.post("/api/v1/account/auth/google", {});
+    assertEquals(status, 400);
+});
+
+Deno.test("Google Login Rejects Bad Token", async () => {
+    const { status } = await client.post("/api/v1/account/auth/google", { idToken: "bad" });
+    assertEquals(status, 401);
+});
+
+Deno.test("Google Login Rejects Wrong Domain", async () => {
+    const wrong = { ...goodClaims, email: "someone@gmail.com", hd: undefined };
+    const { status, body } = await client.post("/api/v1/account/auth/google", { idToken: googleToken(wrong) });
+    assertEquals(status, 403);
+    assertEquals(body.error, "Only Google accounts from a registered school can sign in.");
+
+    // hd says lakehead but the email is not
+    const forged = { ...goodClaims, email: "someone@gmail.com" };
+    const res = await client.post("/api/v1/account/auth/google", { idToken: googleToken(forged) });
+    assertEquals(res.status, 403);
+
+    // school email but not managed by the school's google workspace (no hd)
+    const unmanaged = { ...goodClaims, hd: undefined };
+    const res2 = await client.post("/api/v1/account/auth/google", { idToken: googleToken(unmanaged) });
+    assertEquals(res2.status, 403);
+});
+
+Deno.test("Google Login Rejects Unverified Email", async () => {
+    const { status } = await client.post("/api/v1/account/auth/google", { idToken: googleToken({ ...goodClaims, email_verified: false }) });
+    assertEquals(status, 403);
+});
+
+Deno.test("Google Login Creates User Then Reuses It", async () => {
+    await User.deleteOne({ email: googleEmail });
+
+    const first = await client.post("/api/v1/account/auth/google", { idToken: googleToken(goodClaims) });
+    assertEquals(first.status, 201);
+    assertEquals(first.body.created, true);
+    assertExists(first.body.token);
+
+    const second = await client.post("/api/v1/account/auth/google", { idToken: googleToken(goodClaims) });
+    assertEquals(second.status, 200);
+    assertEquals(second.body.created, false);
+    assertEquals(second.body.id, first.body.id);
+    assertEquals(await User.countDocuments({ email: googleEmail }), 1);
+});
+
+Deno.test("Google Login Rejects A Different Google Account For The Same Email", async () => {
+    await User.deleteOne({ email: googleEmail });
+
+    const first = await client.post("/api/v1/account/auth/google", { idToken: googleToken(goodClaims) });
+    assertEquals(first.status, 201);
+
+    const second = await client.post("/api/v1/account/auth/google", { idToken: googleToken({ ...goodClaims, sub: "other-sub" }) });
+    assertEquals(second.status, 401);
+
+    // the original link is untouched
+    const user = await User.findOne({ email: googleEmail });
+    assertEquals(user?.googleId, goodClaims.sub);
+});
+
+Deno.test("Google Only User Cannot Password Login", async () => {
+    const { status } = await client.post("/api/v1/account/auth/login", { email: googleEmail, password: "anything" });
+    assertEquals(status, 401);
+
+    // clean up and put the real verify back
+    await User.deleteOne({ email: googleEmail });
+    google.verify = realVerify;
 });
