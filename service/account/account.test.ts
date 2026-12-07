@@ -213,6 +213,7 @@ Deno.test("Change Roles", async () => {
     } finally {
         await client.delete(`/api/v1/account/${roleUser.id}`, clientToken);
     }
+});
 // google sign in, google.verify is stubbed so we don't need real google tokens
 const googleEmail = "googletest@lakeheadu.ca";
 const goodClaims = { sub: "google-test-sub", email: googleEmail, email_verified: true, hd: "lakeheadu.ca", given_name: "Gina", family_name: "Google" };
