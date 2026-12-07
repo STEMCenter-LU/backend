@@ -1,4 +1,4 @@
-import { Application, Context, Router, send } from "@oak/oak";
+import { Application, Context, Router, send, isHttpError } from "@oak/oak";
 import mongoose from 'mongoose';
 import { ServiceError } from "@common/error.ts";
 import { Program } from "@common/model/program.ts";
@@ -49,15 +49,23 @@ export class Service {
         })
 
         this.app.use(async (ctx, next) => {
-            if (ctx.request.url.pathname.startsWith("/uploads/")) {
-                await send(ctx, ctx.request.url.pathname.replace("/uploads/", ""), {
-                    root: "./uploads",
-                });
-            } else {
-                await next();
-            }
+            if (!ctx.request.url.pathname.startsWith("/uploads/")) {
+                return next();
+                }
+                try {
+                    await send(ctx, ctx.request.url.pathname.replace("/uploads/", ""), {
+                        root: "./uploads",
+                    });
+                } catch (err) {
+                    const notFound =
+                        err instanceof Deno.errors.NotFound ||
+                        (isHttpError(err) && err.status === 404);
+                    if (!notFound) throw err; // real errors still get logged
+                    ctx.response.status = 404;
+                    ctx.response.body = "Not found";
+                }
         });
-    }
+        }
 
     // takes multiple as args register(x, x, x, x)
     register(...routers: ServiceRouter[]): this {
