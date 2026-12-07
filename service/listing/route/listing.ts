@@ -5,6 +5,7 @@ import { Listing } from "@common/model/listing.ts";
 import { RouterContext } from "@oak/oak";
 import { isValidObjectId } from "mongoose";
 import { authMiddleware } from "@common/auth.ts";
+import { saveImage, ImageError } from "../services/imageStorage.ts";
 
 export class ListingRouter extends ServiceRouter {
     private static readonly MAX_LISTINGS_PER_PAGE = 100;
@@ -19,6 +20,8 @@ export class ListingRouter extends ServiceRouter {
         this.router.delete("/:id", authMiddleware, this.deleteListingById);
         this.router.post("/", authMiddleware, this.createListing);
         this.router.put("/:id", authMiddleware, this.updateListingById);
+
+        this.router.post("/upload", authMiddleware, this.uploadImage);
     }
     private escapeRegex = (value: string) =>
             value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -100,6 +103,26 @@ export class ListingRouter extends ServiceRouter {
         ctx.response.body = listing.toJSON();
     };
 
+    private uploadImage = async (ctx: RouterContext<"/upload">) => {
+        const body = ctx.request.body;
+        if (body.type() !== "form-data") {
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Expected multipart/form-data");
+        }
+        const form = await body.formData();
+        const image = form.get("image");
+        if (!(image instanceof File)) {
+            return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing image");
+        }
+        try {
+            const imageUrl = await saveImage(image); // from services/imageStorage.ts
+            ctx.response.status = 201;
+            ctx.response.body = { imageUrl };
+        } catch (e) {
+            if (e instanceof ImageError) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, e.message);
+            return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to upload image");
+        }
+    }
+
     private createListing = async (ctx: RouterContext<"/">) => {
         // get all of the listing data from the request body
         const title = await this.getBodyValue(ctx, "title");
@@ -108,7 +131,7 @@ export class ListingRouter extends ServiceRouter {
         const price = await this.getBodyValue(ctx, "price");
         const quantity = await this.getBodyValue(ctx, "quantity");
         const tags = await this.getBodyValue(ctx, "tags");
-
+        
         if (!descriptionText || !price || !title || !imageUrl) {
             return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing required fields");
         }
