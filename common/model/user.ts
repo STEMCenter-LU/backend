@@ -1,4 +1,5 @@
-import { Schema, Types, model } from "mongoose";
+import { Schema, Types, model, HydratedDocument } from "mongoose";
+import { sendEmail } from "@common/email.ts";
 
 // TODO use this across whole app this is like a "Public identity" that should be viewable by anyone for populate
 export const PUBLIC_USER_FIELDS = "firstName lastName avatarUrl rating bio school";
@@ -112,3 +113,11 @@ userSchema.methods.isAlumni = function () {
 }
 
 export const User = model<IUser>("User", userSchema)
+
+export function notifyUser(user: HydratedDocument<IUser>, subject: string, message: string) {
+    sendEmail({
+        to: user.email,
+        subject,
+        html: "You have a new notification from the STEM Center:<br><br>" + message
+    });
+}
