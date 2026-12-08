@@ -5,6 +5,7 @@ import { AuthRouter } from "@service/account/route/auth.ts";
 import { AccountRouter } from "@service/account/route/account.ts";
 import { RatingRouter } from "@service/account/route/rating.ts";
 import { createTestClient, objectToReadableStream } from "@common/test.ts";
+import { User } from "@common/model/user.ts";
 
 // Mock Account Service
 const { service, client } = await createTestClient("Account", new AuthRouter(), new AccountRouter(), new RatingRouter());
@@ -20,6 +21,8 @@ const testUserLastName = "Smith";
 const testUserStartStudyYear = 2020;
 const testUserEndStudyYear = 2024;
 
+await User.deleteOne({ email: testUserEmail });
+await User.deleteOne({ email: testUserEmail2 });
 
 Deno.test("Account Login", async () => {
     const { status, body } = await client.post("/api/v1/account/auth/login", {
