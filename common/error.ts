@@ -50,6 +50,7 @@ export const ServiceError = {
         INVALID_CREDENTIALS: new Error(401, "Invalid email or password."),
         EMAIL_ALREADY_REGISTERED: new Error(409, "This email address is already registered."),
         EMAIL_NOT_VERIFIED: new Error(403, "Your email address has not been verified."),
+        DOMAIN_NOT_ALLOWED: new Error(403, "Only Google accounts from a registered school can sign in."),
     },
     CHAT: {
         LISTING_NOT_FOUND: new Error(404, "The listing you are trying to chat about does not exist."),

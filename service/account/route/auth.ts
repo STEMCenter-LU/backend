@@ -9,6 +9,7 @@ import { isValidObjectId } from "mongoose";
 import { nanoid } from "nanoid";
 import { HydratedDocument } from "mongoose";
 import { authMiddleware } from "@common/auth.ts";
+import { google } from "@common/google.ts";
 import { sendEmail } from "@common/email.ts";
 
 const RESET_COOLDOWN = 5 * 60 * 1000; // 15 minutes
@@ -48,6 +49,7 @@ export class AuthRouter extends ServiceRouter {
         super("/api/v1/account/auth");
         this.router.post("/login", this.login);
         this.router.post("/register", this.register);
+        this.router.post("/google", this.googleLogin);
         this.router.get("/verify-email", authMiddleware, this.verifyEmail);
         this.router.get("/resend-verification", authMiddleware, this.resendVerificationEmail);
         this.router.post("/request-reset", this.requestReset);
@@ -62,6 +64,9 @@ export class AuthRouter extends ServiceRouter {
         const user = await User.findOne({ email }).select("+passwordHash");
         if (!user) return ServiceError.ACCOUNT.INVALID_CREDENTIALS.send(ctx);
         
+        // google-only accounts have no password to check
+        if (!user.passwordHash) return ServiceError.ACCOUNT.INVALID_CREDENTIALS.send(ctx);
+
         const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
         if (!isPasswordValid) return ServiceError.ACCOUNT.INVALID_CREDENTIALS.send(ctx);
 
@@ -70,6 +75,70 @@ export class AuthRouter extends ServiceRouter {
             message: "Login successful!",
             id: user._id,
             token: createAuthToken(user._id.toString(), user.email, user.roles, ctx.request.ip),
+        };
+    }
+
+    // sign in / sign up with a google id token, only domains of a registered school get in (same rule as register)
+    private googleLogin = async (ctx: RouterContext<"/google">) => {
+        const idToken: string = await this.getBodyValue(ctx, "idToken");
+        if (!idToken) return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "Missing idToken");
+
+        let claims;
+        try {
+            claims = await google.verify(idToken);
+        } catch {
+            return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
+        }
+
+        const email = (claims.email || "").toLowerCase();
+        const domain = email.split("@")[1];
+
+        if (claims.email_verified !== true) return ServiceError.ACCOUNT.EMAIL_NOT_VERIFIED.send(ctx);
+        // hd is only set for accounts the school's google workspace manages, so a personal gmail can't pass as a school email
+        const school = await School.findOne({ emailDomains: domain });
+        if (!school || claims.hd !== domain) return ServiceError.ACCOUNT.DOMAIN_NOT_ALLOWED.send(ctx);
+
+        // an existing account (even a password one) is linked by email
+        let user = await User.findOne({ email });
+        let created = false;
+
+        if (user) {
+            // a school can hand an old email to a new Google account, that must not take over the old user
+            if (user.googleId && user.googleId !== claims.sub) return ServiceError.COMMON.UNAUTHORIZED.send(ctx);
+
+            user.lastLoginAt = new Date();
+            user.googleId = claims.sub;
+            // google just proved they own this address
+            user.emailVerified = true;
+            user.emailToken = undefined;
+            await user.save();
+        } else {
+            const [first, ...rest] = (claims.name || "").split(" ");
+
+            try {
+                user = await User.create({
+                    email,
+                    googleId: claims.sub,
+                    firstName: claims.given_name || first || "Student",
+                    lastName: claims.family_name || rest.join(" ") || "-",
+                    roles: ["student"],
+                    emailVerified: true,
+                    school: school._id.toString(),
+                    lastLoginAt: new Date(),
+                });
+                created = true;
+            } catch (error) {
+                console.error("Error creating google user:", error);
+                return ServiceError.COMMON.SERVER_ERROR.send(ctx, "Failed to create user");
+            }
+        }
+
+        ctx.response.status = created ? 201 : 200;
+        ctx.response.body = {
+            message: created ? "User registered successfully!" : "Login successful!",
+            id: user._id,
+            token: createAuthToken(user._id.toString(), user.email, user.roles, ctx.request.ip),
+            created,
         };
     }
 
