@@ -7,7 +7,6 @@ import { RatingRouter } from "@service/account/route/rating.ts";
 import { google } from "@common/google.ts";
 import { User } from "@common/model/user.ts";
 import { createTestClient, objectToReadableStream } from "@common/test.ts";
-import { User } from "@common/model/user.ts";
 
 // Mock Account Service
 const { service, client } = await createTestClient("Account", new AuthRouter(), new AccountRouter(), new RatingRouter());
