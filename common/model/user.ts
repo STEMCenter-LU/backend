@@ -114,9 +114,9 @@ userSchema.methods.isAlumni = function () {
 
 export const User = model<IUser>("User", userSchema)
 
-export function notifyUser(user: HydratedDocument<IUser>, subject: string, message: string) {
+export function notifyUser(email: string, subject: string, message: string) {
     sendEmail({
-        to: user.email,
+        to: email,
         subject,
         html: "You have a new notification from the STEM Center:<br><br>" + message
     });

@@ -6,6 +6,7 @@ import { Report } from "@common/model/report.ts";
 import { RouterContext } from "@oak/oak";
 import { isValidObjectId } from "mongoose";
 import { authMiddleware, roleMiddleware } from "@common/auth.ts";
+import { IUser, notifyUser } from "@common/model/user.ts";
 
 export class ReportRouter extends ServiceRouter {
     constructor() {
@@ -80,7 +81,7 @@ export class ReportRouter extends ServiceRouter {
             return ServiceError.COMMON.MALFORMED_REQUEST.send(ctx, "action must be dismiss or remove");
         }
 
-        const report = await Report.findById(ctx.params.id);
+        const report = await Report.findById(ctx.params.id).populate<{ Reporter: IUser }>("Reporter", "firstName lastName email");
         if (!report) {
             return ServiceError.COMMON.NOT_FOUND.send(ctx);
         }
@@ -99,6 +100,8 @@ export class ReportRouter extends ServiceRouter {
             { type: report.type, targetId: report.targetId, status: "open" },
             { status: action === "remove" ? "removed" : "dismissed", ResolvedBy: ctx.state.user._id },
         );
+        
+        notifyUser(report.Reporter.email, "Your report has been resolved", `Your report on ${report.type} with ID ${report.targetId} has been resolved.`);
 
         ctx.response.status = 200;
         ctx.response.body = { updated: result.modifiedCount };

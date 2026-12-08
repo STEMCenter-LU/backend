@@ -1,6 +1,6 @@
 import { ServiceRouter } from "@common/service.ts";
 import { ServiceError } from "@common/error.ts";
-import { User, IUser } from "@common/model/user.ts";
+import { User, IUser, notifyUser } from "@common/model/user.ts";
 import { Listing, IListing } from "@common/model/listing.ts";
 import { Rating, IRating } from "@common/model/rating.ts";
 import { RouterContext } from "@oak/oak";
@@ -47,6 +47,8 @@ export class RatingRouter extends ServiceRouter {
         }
 
         await newRating.save();
+        
+        notifyUser(targetUser.email, "New rating received", `You have received a new rating from ${ctx.state.user.firstName} ${ctx.state.user.lastName}.`);
 
         ctx.response.status = 201;
         ctx.response.body = newRating.toJSON();
