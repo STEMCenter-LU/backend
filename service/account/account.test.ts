@@ -22,6 +22,8 @@ const testUserLastName = "Smith";
 const testUserStartStudyYear = 2020;
 const testUserEndStudyYear = 2024;
 
+await User.deleteOne({ email: testUserEmail });
+await User.deleteOne({ email: testUserEmail2 });
 
 Deno.test("Account Login", async () => {
     const { status, body } = await client.post("/api/v1/account/auth/login", {

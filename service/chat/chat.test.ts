@@ -1,10 +1,11 @@
-import { assertEquals, assertExists, assertNotEquals } from "@std/assert";
+import { assert, assertEquals, assertExists, assertNotEquals } from "@std/assert";
 import { createTestClient } from "@common/test.ts";
 import { AuthRouter } from "@service/account/route/auth.ts";
 import { AccountRouter } from "@service/account/route/account.ts";
 import { RatingRouter } from "@service/account/route/rating.ts";
 import { ListingRouter } from "@service/listing/route/listing.ts";
 import { GroupChatRouter } from "@service/chat/route/groupchat.ts";
+import { User } from "@common/model/user.ts";
 
 const { client: accountClient } = await createTestClient("Account", new AuthRouter(), new AccountRouter(), new RatingRouter());
 const { client: listingClient } = await createTestClient("Listing", new ListingRouter());
@@ -20,6 +21,8 @@ const testUserLastName = "Smith";
 const testUserStartStudyYear = 2020;
 const testUserEndStudyYear = 2024;
 
+await User.deleteOne({ email: testUserEmail });
+await User.deleteOne({ email: "outsider" + testUserEmail2 });
 
 const { status: regStatus, body: testUser } = await accountClient.post("/api/v1/account/auth/register", {
     email: testUserEmail2,

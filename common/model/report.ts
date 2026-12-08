@@ -1,4 +1,5 @@
 import { Schema, model, Types } from "mongoose";
+import { IUser } from "@common/model/user.ts";
 
 export interface IReport {
     type: "listing" | "message";
@@ -7,7 +8,7 @@ export interface IReport {
     targetId: Types.ObjectId;
     reason: string;
     details?: string;
-    Reporter: Types.ObjectId;
+    Reporter: Types.ObjectId | IUser;
     status: "open" | "dismissed" | "removed";
     ResolvedBy?: Types.ObjectId;
 }

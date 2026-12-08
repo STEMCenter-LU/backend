@@ -6,13 +6,12 @@ import bcrypt from "bcryptjs";
 import { createAuthToken } from "@common/auth.ts";
 import { School } from "@common/model/school.ts";
 import { isValidObjectId } from "mongoose";
-import { Resend } from "resend";
 import { nanoid } from "nanoid";
 import { HydratedDocument } from "mongoose";
 import { authMiddleware } from "@common/auth.ts";
 import { google } from "@common/google.ts";
+import { sendEmail } from "@common/email.ts";
 
-const resend = new Resend(Deno.env.get("RESEND_API_KEY")!);
 const RESET_COOLDOWN = 5 * 60 * 1000; // 15 minutes
 
 function sendEmailVerification(user: HydratedDocument<IUser>) {
@@ -20,8 +19,7 @@ function sendEmailVerification(user: HydratedDocument<IUser>) {
     if (!user.emailToken) return;
     if (user.email === "testuser@example.com") return; // Skip sending email for test user
 
-    resend.emails.send({
-        from: 'support@resend.vops.cc',
+    sendEmail({
         to: user.email,
         subject: 'Welcome to the STEM Center!',
         html: 'Your verification token is: <strong>' + user.emailToken + '</strong>'
@@ -33,8 +31,7 @@ function issuePasswordReset(user: HydratedDocument<IUser>) {
 
     user.save().then(() => {
         const url = Deno.env.get("FRONTEND_URL")!;
-        resend.emails.send({
-            from: 'support@resend.vops.cc',
+        sendEmail({
             to: user.email,
             subject: 'Password Reset Request',
             html: 'You requested a password reset. Click the link below to reset your password:<br><br>' +

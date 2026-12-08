@@ -3,7 +3,7 @@ import { ServiceError } from "@common/error.ts";
 import { GroupChat } from "@common/model/groupchat.ts";
 import { Message } from "@common/model/message.ts";
 import { Listing } from "@common/model/listing.ts";
-import { IUser } from "@common/model/user.ts";
+import { IUser, notifyUser } from "@common/model/user.ts";
 import { authMiddleware, authWebsocketMiddleware } from "@common/auth.ts";
 import { isValidObjectId } from "mongoose";
 import { RouterContext, Context } from "@oak/oak";
@@ -196,11 +196,12 @@ export class GroupChatRouter extends ServiceRouter {
             return ServiceError.COMMON.SERVER_ERROR.send(ctx);
         }
 
+        const shortedTitle = listing.title.substring(0, 100);
         try {
             await Message.create({
                 type: "system",
                 chatId: groupChat._id,
-                content: `${user.firstName} started a chat about "${listing.title.substring(0, 100)}"`,
+                content: `${user.firstName} started a chat about "${shortedTitle}"`,
             });
         } catch (err) {
             // i dont know why this would fail right after but better safe then sorry
@@ -208,6 +209,8 @@ export class GroupChatRouter extends ServiceRouter {
             return ServiceError.COMMON.SERVER_ERROR.send(ctx);
         }
         
+        notifyUser(listing.Owner.email, "New group chat started", `${user.firstName} ${user.lastName} has started a chat about your listing "${shortedTitle}"`);
+
         ctx.response.status = 201;
         ctx.response.body = await groupChat.toPreviewJSON();
     };
